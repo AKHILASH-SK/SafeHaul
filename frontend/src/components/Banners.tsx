@@ -9,9 +9,17 @@ function Banner({ tone, children }: { tone: 'info' | 'warn' | 'error'; children:
     error: 'border-risk-severe/40 bg-risk-severe/10 text-risk-severe',
   }[tone]
   return (
-    <div role={tone === 'error' ? 'alert' : 'status'} className={`rounded-lg border px-3.5 py-2.5 text-sm leading-relaxed wrap-anywhere ${styles}`}>
+    <div role={tone === 'error' ? 'alert' : 'status'} className={`rounded-xl border px-4 py-3 text-sm leading-relaxed wrap-anywhere ${styles}`}>
       {children}
     </div>
+  )
+}
+
+function RetryButton({ onClick, children = 'Try again' }: { onClick: () => void; children?: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className="mt-2 rounded-md border border-current px-3 py-1 text-sm font-semibold transition-colors hover:bg-white/10">
+      {children}
+    </button>
   )
 }
 
@@ -20,13 +28,13 @@ export function ServerStatusBanner({ status, onRetry }: { status: ServerStatus; 
   if (status === 'waking') {
     return (
       <Banner tone="info">
-        <p className="flex items-center gap-2 font-medium">
+        <p className="flex items-center gap-2 font-semibold">
           <span className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
-          Waking up the server…
+          Waking up the server
         </p>
         <p className="mt-1 text-ink-300">
-          Our free hosting sleeps when idle, so the first visit can take up to a minute. You can fill in your trip while
-          it starts.
+          Our free hosting sleeps when idle, so the first visit can take up to a minute. Fill in your trip while it
+          starts.
         </p>
       </Banner>
     )
@@ -34,10 +42,9 @@ export function ServerStatusBanner({ status, onRetry }: { status: ServerStatus; 
   if (status === 'down') {
     return (
       <Banner tone="error">
-        <p className="font-medium">The server isn't responding.</p>
-        <button type="button" onClick={onRetry} className="mt-1 font-semibold underline underline-offset-2 hover:text-white">
-          Try again
-        </button>
+        <p className="font-semibold">The server is not responding.</p>
+        <p className="mt-1 text-ink-300">Check your connection, then try again.</p>
+        <RetryButton onClick={onRetry} />
       </Banner>
     )
   }
@@ -59,11 +66,7 @@ export function ErrorBanner({ message, onRetry }: { message: string; onRetry?: (
   return (
     <Banner tone="error">
       <p>{message}</p>
-      {onRetry && (
-        <button type="button" onClick={onRetry} className="mt-1 font-semibold underline underline-offset-2 hover:text-white">
-          Try again
-        </button>
-      )}
+      {onRetry && <RetryButton onClick={onRetry} />}
     </Banner>
   )
 }

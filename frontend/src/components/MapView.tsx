@@ -133,17 +133,17 @@ export default function MapView({ routes, selectedId, onSelect, origin, destinat
       map.addLayer({
         id: 'routes-other-casing', type: 'line', source: 'routes-other',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#070b12', 'line-width': 7, 'line-opacity': 0.8 },
+        paint: { 'line-color': '#0c0d0f', 'line-width': 7, 'line-opacity': 0.8 },
       })
       map.addLayer({
         id: 'routes-other-line', type: 'line', source: 'routes-other',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#7d8fae', 'line-width': 3.5, 'line-opacity': 0.9 },
+        paint: { 'line-color': '#8a919c', 'line-width': 3.5, 'line-opacity': 0.9 },
       })
       map.addLayer({
         id: 'route-selected-casing', type: 'line', source: 'route-selected',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#070b12', 'line-width': 10 },
+        paint: { 'line-color': '#0c0d0f', 'line-width': 10 },
       })
       map.addLayer({
         id: 'route-selected-line', type: 'line', source: 'route-selected',
@@ -155,7 +155,7 @@ export default function MapView({ routes, selectedId, onSelect, origin, destinat
         paint: {
           'circle-radius': ['interpolate', ['linear'], ['zoom'], 3, 3.5, 8, 7],
           'circle-color': riskColorExpr,
-          'circle-stroke-color': '#e8edf6',
+          'circle-stroke-color': '#f4f2ec',
           'circle-stroke-width': 1.5,
         },
       })

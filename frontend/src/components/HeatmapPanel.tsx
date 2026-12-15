@@ -16,12 +16,14 @@ interface Props {
   visible: boolean
   onVisible: (v: boolean) => void
   onRetry: () => void
+  /** ISO departure time: frame 0 is the hour you leave, so labels count from here. */
+  departure?: string
 }
 
 const FRAME_MS = 350
 
 /** Weather heatmap controls: show/hide, 0-48 h slider, play/pause and a legend. */
-export default function HeatmapPanel({ state, frame, onFrame, playing, onPlaying, visible, onVisible, onRetry }: Props) {
+export default function HeatmapPanel({ state, frame, onFrame, playing, onPlaying, visible, onVisible, onRetry, departure }: Props) {
   const frames = state.kind === 'ready' ? state.data.frames : 0
   const last = Math.max(frames - 1, 0)
 
@@ -35,32 +37,51 @@ export default function HeatmapPanel({ state, frame, onFrame, playing, onPlaying
     return () => clearTimeout(id)
   }, [playing, frame, frames, last, onFrame, onPlaying])
 
-  const when = state.kind === 'ready' ? new Date(new Date(state.data.start).getTime() + frame * 3_600_000).toISOString() : null
+  const when = state.kind === 'ready' ? new Date(new Date(departure ?? state.data.start).getTime() + frame * 3_600_000).toISOString() : null
   const worst = state.kind === 'ready' ? worstAtFrame(state.data.points, frame) : 0
 
   return (
-    <div className="rounded-xl border border-ink-600 bg-ink-900/95 p-3 shadow-xl shadow-black/40 backdrop-blur">
+    <div className="rounded-2xl border border-ink-600 bg-ink-900/95 p-3.5 shadow-2xl sm:p-4 shadow-black/50 backdrop-blur">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-white">Weather heatmap</h2>
-        <label className="flex cursor-pointer items-center gap-2 text-xs text-ink-300">
-          <input type="checkbox" checked={visible} onChange={(e) => onVisible(e.target.checked)} className="h-3.5 w-3.5 accent-brand-500" />
+        <h2 className="font-display text-base font-bold text-white">Forecast heatmap</h2>
+        <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-200">
+          <input type="checkbox" checked={visible} onChange={(e) => onVisible(e.target.checked)} className="h-4 w-4" />
           Show on map
         </label>
       </div>
 
-      {state.kind === 'loading' && <p className="mt-2 text-xs text-ink-300" role="status">Loading the 48-hour forecast…</p>}
+      {state.kind === 'loading' && (
+        <div role="status" className="mt-3">
+          <div className="skeleton h-9 w-full rounded-lg" />
+          <p className="mt-2 text-sm text-ink-300">Loading the 48-hour forecast along your routes…</p>
+        </div>
+      )}
       {state.kind === 'error' && (
-        <p className="mt-2 text-xs text-risk-severe" role="alert">
-          {state.message}{' '}
-          <button type="button" onClick={onRetry} className="font-semibold underline underline-offset-2">
-            Retry
+        <div role="alert" className="mt-3 text-sm text-risk-severe">
+          <p>{state.message}</p>
+          <button type="button" onClick={onRetry} className="mt-2 rounded-md border border-current px-3 py-1 font-semibold hover:bg-white/10">
+            Try again
           </button>
-        </p>
+        </div>
       )}
 
       {state.kind === 'ready' && (
         <>
-          <div className="mt-2 flex items-center gap-3">
+          <div className="mt-3 flex items-end justify-between gap-3">
+            <div>
+              <p className="font-display text-2xl font-extrabold leading-none text-white">{when ? formatDateTime(when) : ''}</p>
+              <p className="mt-1 text-sm text-ink-300">{frame === 0 ? 'At departure' : `${frame} h after departure`}</p>
+            </div>
+            <p className="flex items-center gap-1.5 text-sm text-ink-300">
+              Worst nearby
+              <span className="inline-flex items-center gap-1 font-bold" style={{ color: RISK[worst].color }}>
+                <RiskIcon level={worst} size={13} />
+                {RISK[worst].label}
+              </span>
+            </p>
+          </div>
+
+          <div className="mt-3 flex items-center gap-3">
             <button
               type="button"
               onClick={() => {
@@ -68,12 +89,12 @@ export default function HeatmapPanel({ state, frame, onFrame, playing, onPlaying
                 onPlaying(!playing)
               }}
               aria-label={playing ? 'Pause forecast animation' : 'Play forecast animation'}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-500 text-ink-950 transition-colors hover:bg-brand-400"
+              className="btn-sign h-10 w-10 shrink-0 rounded-full"
             >
               {playing ? (
-                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1h3v10H2zM7 1h3v10H7z" fill="currentColor" /></svg>
+                <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 1h3v10H2zM7 1h3v10H7z" fill="currentColor" /></svg>
               ) : (
-                <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 1 11 6l-8.5 5z" fill="currentColor" /></svg>
+                <svg width="14" height="14" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 1 11 6l-8 5z" fill="currentColor" /></svg>
               )}
             </button>
             <div className="min-w-0 flex-1">
@@ -89,38 +110,26 @@ export default function HeatmapPanel({ state, frame, onFrame, playing, onPlaying
                 }}
                 aria-label="Forecast hour after departure"
                 aria-valuetext={`${frame} hours after departure${when ? `, ${formatDateTime(when)}` : ''}`}
-                className="h-2 w-full cursor-pointer accent-brand-500"
+                className="h-2 w-full cursor-pointer"
               />
-              <div className="mt-1 flex justify-between text-[10px] text-ink-400">
-                <span>Now</span>
+              <div className="mt-1 flex justify-between text-xs text-ink-400">
+                <span>Departure</span>
                 <span>+{Math.round(last / 2)} h</span>
                 <span>+{last} h</span>
               </div>
             </div>
           </div>
-          <div className="mt-1 flex items-baseline justify-between gap-2">
-            <p className="text-sm font-semibold text-white">
-              +{frame} h <span className="font-normal text-ink-300">· {when ? formatDateTime(when) : ''}</span>
-            </p>
-            <p className="text-xs text-ink-300">
-              Worst in corridor:{' '}
-              <span className="inline-flex items-center gap-1 font-semibold" style={{ color: RISK[worst].color }}>
-                <RiskIcon level={worst} size={11} />
-                {RISK[worst].label}
-              </span>
-            </p>
-          </div>
         </>
       )}
 
-      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-ink-700 pt-2 text-[11px] text-ink-300" aria-label="Risk legend">
+      <ul className="mt-3 hidden flex-wrap items-center gap-x-3.5 gap-y-1 border-t border-ink-700 pt-3 text-xs text-ink-300 sm:flex" aria-label="Risk legend">
         {RISK.map((r) => (
-          <span key={r.level} className="inline-flex items-center gap-1">
-            <RiskIcon level={r.level} size={11} />
+          <li key={r.level} className="inline-flex items-center gap-1.5">
+            <RiskIcon level={r.level} size={12} />
             {r.label}
-          </span>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   )
 }

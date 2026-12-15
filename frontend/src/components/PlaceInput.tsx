@@ -95,7 +95,7 @@ export default function PlaceInput({ label, value, onChange, placeholder, error 
 
   return (
     <div ref={boxRef} className="relative">
-      <label htmlFor={`${uid}-input`} className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-ink-300">
+      <label htmlFor={`${uid}-input`} className="mb-1.5 block text-sm font-medium text-ink-200">
         {label}
       </label>
       <input
@@ -118,12 +118,10 @@ export default function PlaceInput({ label, value, onChange, placeholder, error 
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={onKeyDown}
-        className={`w-full rounded-lg border bg-ink-900 px-3 py-2.5 text-sm text-white placeholder:text-ink-400 ${
-          error ? 'border-risk-severe' : 'border-ink-600 hover:border-ink-400'
-        }`}
+        className="field pr-12"
       />
       {error && (
-        <p id={`${uid}-err`} className="mt-1 text-xs text-risk-severe">
+        <p id={`${uid}-err`} className="mt-1 text-sm text-risk-severe">
           {error}
         </p>
       )}

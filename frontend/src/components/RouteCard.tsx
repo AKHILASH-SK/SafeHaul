@@ -1,7 +1,9 @@
 import { formatDateTime, formatDuration, formatMiles } from '../lib/format'
+import { profileSegments } from '../lib/profile'
 import { riskMeta } from '../lib/risk'
 import type { RouteResult } from '../lib/types'
-import { RiskBadge } from './RiskBadge'
+import { RiskBadge, RiskIcon } from './RiskBadge'
+import RiskProfile from './RiskProfile'
 
 interface Props {
   route: RouteResult
@@ -9,68 +11,67 @@ interface Props {
   onSelect: () => void
 }
 
-function Stat({ label, value, tone }: { label: string; value: string; tone?: string }) {
-  return (
-    <div>
-      <dt className="text-[11px] uppercase tracking-wide text-ink-400">{label}</dt>
-      <dd className="mt-0.5 text-sm font-semibold tabular-nums" style={tone ? { color: tone } : undefined}>
-        {value}
-      </dd>
-    </div>
-  )
+/** The few miles that matter, in words: "42 mi Severe, 18 mi High". */
+function troubleSummary(route: RouteResult): { text: string; level: number } {
+  const s = route.summary
+  const parts: string[] = []
+  if (s.no_travel_miles > 0) parts.push(`${Math.round(s.no_travel_miles)} mi No Travel`)
+  if (s.severe_miles > 0) parts.push(`${Math.round(s.severe_miles)} mi Severe`)
+  if (s.high_miles > 0) parts.push(`${Math.round(s.high_miles)} mi High`)
+  if (parts.length === 0) return { text: 'No High or Severe stretches', level: Math.min(s.worst.level, 1) }
+  return { text: parts.join(', '), level: s.worst.level }
 }
 
 export default function RouteCard({ route, selected, onSelect }: Props) {
-  const s = route.summary
+  const trouble = troubleSummary(route)
+  const meta = riskMeta(trouble.level)
   return (
     <button
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
       className={`w-full rounded-xl border p-4 text-left transition-colors ${
-        selected ? 'border-brand-500 bg-ink-800' : 'border-ink-700 bg-ink-900 hover:border-ink-500'
+        selected ? 'border-sign bg-ink-850' : 'border-ink-700 bg-ink-900 hover:border-ink-500'
       }`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <span
-            className={`flex h-7 w-7 items-center justify-center rounded-md text-sm font-bold ${
-              selected ? 'bg-brand-500 text-ink-950' : 'bg-ink-700 text-ink-200'
-            }`}
-          >
-            {route.id}
+      <div className="flex items-center gap-2.5">
+        <span className={`route-badge ${selected ? '' : 'route-badge-muted'}`}>{route.id}</span>
+        <span className="min-w-0 flex-1 truncate font-display text-lg font-bold text-white">{route.label}</span>
+        {route.recommended && (
+          <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-risk-low">
+            <RiskIcon level={0} size={13} />
+            Recommended
           </span>
-          <span className="font-semibold text-white">{route.label}</span>
-          {route.recommended && (
-            <span className="rounded-full bg-risk-low/15 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-risk-low">
-              Recommended
-            </span>
-          )}
-          {route.blocked && (
-            <span className="rounded-full bg-risk-notravel/15 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-risk-notravel">
-              Not drivable
-            </span>
-          )}
-        </div>
-        <RiskBadge level={s.worst.level} />
+        )}
+        {route.blocked && <RiskBadge level={4} className="shrink-0" />}
       </div>
 
-      <dl className="mt-3 grid grid-cols-3 gap-3">
-        <Stat label="Distance" value={formatMiles(route.distance_mi)} />
-        <Stat label="Drive time" value={formatDuration(route.duration_s)} />
-        <Stat label="Arrive" value={formatDateTime(route.arrival)} />
-      </dl>
+      <RiskProfile
+        className="mt-3.5"
+        height={34}
+        segments={profileSegments(route.checkpoints)}
+        label={`Risk along ${route.label}: ${trouble.text}`}
+      />
 
-      <dl className="mt-3 grid grid-cols-3 gap-3 border-t border-ink-700 pt-3">
-        <Stat label="Severe miles" value={String(Math.round(s.severe_miles))} tone={s.severe_miles > 0 ? riskMeta(3).color : undefined} />
-        <Stat label="High miles" value={String(Math.round(s.high_miles))} tone={s.high_miles > 0 ? riskMeta(2).color : undefined} />
-        <Stat label="Avg risk" value={`${s.avg_risk.toFixed(2)} / 4`} />
+      <p className="mt-2 flex items-center gap-1.5 text-sm" style={{ color: trouble.level >= 2 ? meta.color : undefined }}>
+        {trouble.level >= 2 ? <RiskIcon level={trouble.level} size={13} /> : <RiskIcon level={0} size={13} />}
+        <span className={trouble.level >= 2 ? 'font-semibold' : 'text-ink-300'}>{trouble.text}</span>
+      </p>
+
+      <dl className="mt-3 grid grid-cols-[1fr_1fr_1.35fr] gap-3 border-t border-ink-700 pt-3">
+        <div>
+          <dt className="text-xs text-ink-400">Drive time</dt>
+          <dd className="mt-0.5 font-display text-base font-bold text-white">{formatDuration(route.duration_s)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-ink-400">Distance</dt>
+          <dd className="mt-0.5 font-display text-base font-bold text-white">{formatMiles(route.distance_mi)}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-ink-400">Arrive</dt>
+          <dd className="mt-0.5 whitespace-nowrap font-display text-base font-bold text-white">{formatDateTime(route.arrival)}</dd>
+        </div>
       </dl>
-      {s.no_travel_miles > 0 && (
-        <p className="mt-2 text-xs font-medium" style={{ color: riskMeta(4).color }}>
-          {Math.round(s.no_travel_miles)} mi of No Travel conditions
-        </p>
-      )}
     </button>
   )
 }

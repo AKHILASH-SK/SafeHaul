@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { ErrorBanner, ServerStatusBanner, SyntheticWeatherBanner, WarningList } from '../components/Banners'
 import CheckpointTable from '../components/CheckpointTable'
 import type { HeatState } from '../components/HeatmapPanel'
@@ -9,6 +10,8 @@ import RouteCard from '../components/RouteCard'
 import TripForm from '../components/TripForm'
 import { useServerStatus } from '../hooks/useServerStatus'
 import { analyzeTrip, ApiError, fetchHeatmap } from '../lib/api'
+import { defaultDeparture, formatDateTime, formatPounds } from '../lib/format'
+import { PRESETS, type TripPreset } from '../lib/presets'
 import type { AnalyzeResponse, TripRequest } from '../lib/types'
 
 type Analysis =
@@ -22,11 +25,18 @@ function SkeletonCards({ slow }: { slow: boolean }) {
     <div role="status" aria-live="polite" className="space-y-3">
       <p className="text-sm text-ink-300">
         {slow
-          ? 'Still working. The first request after a quiet period can take a little longer…'
-          : 'Finding routes and reading the forecast along each one…'}
+          ? 'Still working. The first request after a quiet period can take a little longer.'
+          : 'Finding three routes and reading the forecast along each one. This takes a few seconds.'}
       </p>
       {[0, 1, 2].map((i) => (
-        <div key={i} className="h-32 animate-pulse rounded-xl border border-ink-700 bg-ink-900" />
+        <div key={i} className="rounded-xl border border-ink-700 bg-ink-900 p-4" aria-hidden="true">
+          <div className="flex items-center gap-2.5">
+            <div className="skeleton h-7 w-7 rounded-md" />
+            <div className="skeleton h-5 w-40 rounded" />
+          </div>
+          <div className="skeleton mt-4 h-8 w-full rounded" style={{ animationDelay: `${i * 120}ms` }} />
+          <div className="skeleton mt-4 h-4 w-3/4 rounded" />
+        </div>
       ))}
     </div>
   )
@@ -39,29 +49,70 @@ interface SidebarProps {
   onSubmit: (req: TripRequest) => void
   onFocusCheckpoint: (routeId: string, index: number) => void
   onRetry: () => void
+  initialPreset: TripPreset | null
+  request: TripRequest | null
 }
 
 /** Memoised: the heatmap slider re-renders the map only, never this column. */
-const Sidebar = memo(function Sidebar({ analysis, selectedId, onSelect, onSubmit, onFocusCheckpoint, onRetry }: SidebarProps) {
+const Sidebar = memo(function Sidebar({ analysis, selectedId, onSelect, onSubmit, onFocusCheckpoint, onRetry, initialPreset, request }: SidebarProps) {
   const server = useServerStatus()
+  const [editing, setEditing] = useState(false)
   const result = analysis.kind === 'done' ? analysis.result : null
   const selected = result?.routes.find((r) => r.id === selectedId) ?? null
+  // Once results are in, the form folds into a one-line summary so the answer is on screen.
+  const loading = analysis.kind === 'loading'
+  const showForm = editing || !(result || (loading && request))
+  const summary = result
+    ? { from: result.origin.label, to: result.destination.label, load: result.load_lb, when: result.departure }
+    : request
+      ? { from: request.origin.label, to: request.destination.label, load: request.load_lb, when: request.depart_at }
+      : null
+
+  function submit(req: TripRequest) {
+    setEditing(false)
+    onSubmit(req)
+  }
 
   return (
-    <div className="space-y-5 p-4 sm:p-5">
+    <div className="space-y-5 p-4 sm:p-6">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-white">Plan a trip</h1>
-        <p className="mt-1 text-sm text-ink-300">Compare three routes against the forecast for the hour you will be there.</p>
+        <h1 className="text-2xl font-extrabold text-white">Plan a trip</h1>
+        {!result && (
+          <p className="mt-1.5 leading-relaxed text-ink-300">
+            Compare three routes against the forecast for the hour you will be on each stretch.
+          </p>
+        )}
       </div>
 
       <ServerStatusBanner status={server.status} onRetry={server.retry} />
-      <TripForm busy={analysis.kind === 'loading'} onSubmit={onSubmit} />
+
+      {summary && !showForm && (
+        <div className="flex items-start justify-between gap-3 rounded-xl border border-ink-700 bg-ink-900 p-4">
+          <div className="min-w-0">
+            <p className="font-display text-lg font-bold leading-snug text-white wrap-anywhere">
+              {shortPlace(summary.from)} to {shortPlace(summary.to)}
+            </p>
+            <p className="mt-1 text-sm text-ink-300">
+              {formatPounds(summary.load)}, leaving {formatDateTime(summary.when)}
+            </p>
+          </div>
+          {!loading && (
+            <button type="button" onClick={() => setEditing(true)} className="btn-ghost shrink-0 px-3.5 py-2 text-sm">
+              Edit trip
+            </button>
+          )}
+        </div>
+      )}
+
+      <div hidden={!showForm}>
+        <TripForm busy={loading} onSubmit={submit} initialPreset={initialPreset} />
+      </div>
 
       {analysis.kind === 'loading' && <SkeletonCards slow={analysis.slow} />}
       {analysis.kind === 'error' && <ErrorBanner message={analysis.message} onRetry={onRetry} />}
 
       {result && (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <SyntheticWeatherBanner source={result.weather_source} />
           <WarningList warnings={result.warnings} />
           <Recommendation result={result} />
@@ -79,11 +130,19 @@ const Sidebar = memo(function Sidebar({ analysis, selectedId, onSelect, onSubmit
   )
 })
 
+/** "Denver, Colorado, United States" becomes "Denver, Colorado". */
+function shortPlace(label: string): string {
+  return label.replace(/,\s*United States$/, '')
+}
+
 export default function Planner() {
   const [analysis, setAnalysis] = useState<Analysis>({ kind: 'idle' })
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [heat, setHeat] = useState<HeatState | null>(null)
   const [focus, setFocus] = useState<FocusRequest | null>(null)
+  const [request, setRequest] = useState<TripRequest | null>(null)
+  const [params] = useSearchParams()
+  const [initialPreset] = useState(() => PRESETS.find((p) => p.id === params.get('trip')) ?? null)
 
   const lastRequest = useRef<TripRequest | null>(null)
   const analysisAbort = useRef<AbortController | null>(null)
@@ -112,6 +171,7 @@ export default function Planner() {
   const run = useCallback(
     async (req: TripRequest) => {
       lastRequest.current = req
+      setRequest(req)
       analysisAbort.current?.abort()
       heatAbort.current?.abort()
       const controller = new AbortController()
@@ -147,6 +207,22 @@ export default function Planner() {
     [],
   )
 
+  // A link such as /plan?trip=denver-omaha checks that trip straight away.
+  useEffect(() => {
+    if (!initialPreset) return
+    // Deferred a tick so a development-mode remount cancels the first start instead of aborting it.
+    const id = setTimeout(() => {
+      void run({
+        origin: initialPreset.origin,
+        destination: initialPreset.destination,
+        depart_at: defaultDeparture().toISOString(),
+        load_lb: initialPreset.load_lb,
+        interval_mi: 25,
+      })
+    }, 0)
+    return () => clearTimeout(id)
+  }, [initialPreset, run])
+
   const retry = useCallback(() => {
     if (lastRequest.current) void run(lastRequest.current)
   }, [run])
@@ -159,8 +235,8 @@ export default function Planner() {
   const result = analysis.kind === 'done' ? analysis.result : null
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto lg:grid lg:grid-cols-[430px_1fr] lg:overflow-hidden">
-      <aside className={`border-ink-700 lg:overflow-y-auto lg:border-r ${result ? 'order-last lg:order-none' : ''}`} aria-label="Trip planner">
+    <div className="flex h-full flex-col overflow-y-auto lg:grid lg:grid-cols-[440px_1fr] lg:overflow-hidden">
+      <aside className={`border-ink-700 lg:overflow-y-auto lg:border-r bg-ink-950 ${result ? 'order-last lg:order-none' : ''}`} aria-label="Trip planner">
         <Sidebar
           analysis={analysis}
           selectedId={selectedId}
@@ -168,6 +244,8 @@ export default function Planner() {
           onSubmit={run}
           onFocusCheckpoint={focusCheckpoint}
           onRetry={retry}
+          initialPreset={initialPreset}
+          request={request}
         />
       </aside>
       <div className={`relative h-[62dvh] shrink-0 lg:h-full ${result ? 'order-first lg:order-none' : 'order-last lg:order-none'}`}>
@@ -178,8 +256,11 @@ export default function Planner() {
           origin={result?.origin}
           destination={result?.destination}
           heat={heat}
+          idle={analysis.kind === 'idle'}
+          busy={analysis.kind === 'loading'}
           onRetryHeat={() => result && void loadHeatmap(result)}
           focus={focus}
+          departure={result?.departure}
         />
       </div>
     </div>

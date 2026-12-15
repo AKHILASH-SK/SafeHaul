@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import Layout from './components/Layout'
 import Home from './pages/Home'
 import Methodology from './pages/Methodology'
@@ -9,8 +9,9 @@ const Planner = lazy(() => import('./pages/Planner'))
 
 function PageLoading() {
   return (
-    <div className="flex h-full min-h-64 items-center justify-center text-ink-300" role="status">
-      Loading…
+    <div className="flex h-full min-h-64 items-center justify-center gap-3 text-ink-300" role="status">
+      <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
+      Loading the planner
     </div>
   )
 }
@@ -26,8 +27,16 @@ function ScrollToTop() {
 function NotFound() {
   return (
     <div className="mx-auto max-w-xl px-4 py-24 text-center">
-      <h1 className="text-3xl font-bold text-white">Page not found</h1>
-      <p className="mt-3 text-ink-300">That page doesn't exist. Head back to the start.</p>
+      <h1 className="text-4xl font-extrabold text-white">This road does not lead anywhere</h1>
+      <p className="mt-3 text-ink-300">The page you asked for does not exist. Start from the home page or plan a trip.</p>
+      <div className="mt-8 flex justify-center gap-3">
+        <Link to="/plan" className="btn-sign px-6 py-3">
+          Plan a trip
+        </Link>
+        <Link to="/" className="btn-ghost px-6 py-3">
+          Go home
+        </Link>
+      </div>
     </div>
   )
 }
