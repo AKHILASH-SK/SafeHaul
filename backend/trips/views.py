@@ -6,10 +6,17 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from . import heatmap, service
+import logging
+
+from pymongo.errors import PyMongoError
+
+from . import heatmap, service, store
 from .checkpoints import ALLOWED_INTERVALS_MI
+from .firebase_auth import AuthError, Claims, verify_bearer
 from .routing import RoutingError
 from .weather import WeatherError
+
+log = logging.getLogger(__name__)
 
 MAX_LOAD_LB = 120_000
 MAX_DAYS_AHEAD = 7
@@ -101,3 +108,85 @@ class AnalyzeView(APIView):
         except (RoutingError, WeatherError) as exc:
             return Response({"error": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
         return Response(result)
+
+
+class SavedPlaceSerializer(serializers.Serializer):
+    lat = serializers.FloatField(min_value=-90, max_value=90)
+    lon = serializers.FloatField(min_value=-180, max_value=180)
+    label = serializers.CharField(max_length=200)
+
+
+class SavedTripSerializer(serializers.Serializer):
+    origin = SavedPlaceSerializer()
+    destination = SavedPlaceSerializer()
+    load_lb = serializers.IntegerField(min_value=0, max_value=MAX_LOAD_LB)
+    interval_mi = serializers.ChoiceField(choices=ALLOWED_INTERVALS_MI)
+
+    def validate(self, data):
+        o, d = data["origin"], data["destination"]
+        if abs(o["lat"] - d["lat"]) < 0.01 and abs(o["lon"] - d["lon"]) < 0.01:
+            raise serializers.ValidationError("Origin and destination are the same place.")
+        data["interval_mi"] = int(data["interval_mi"])
+        return data
+
+
+def _short(label: str) -> str:
+    return label.removesuffix(", United States")
+
+
+class _SignedIn(APIView):
+    """Base for views that need a verified Firebase sign-in. Errors are plain {"error": ...}."""
+
+    def authenticate(self, request) -> Claims:
+        return verify_bearer(request.headers.get("Authorization"))
+
+    def handle_exception(self, exc):
+        if isinstance(exc, AuthError):
+            return Response({"error": exc.message}, status=exc.status)
+        if isinstance(exc, store.StoreNotConfigured):
+            return Response({"error": "Saved trips are not available on this server."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        if isinstance(exc, PyMongoError):
+            log.warning("saved-trips database error: %s", type(exc).__name__)
+            return Response({"error": "Could not reach the database. Please try again."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return super().handle_exception(exc)
+
+
+class SavedTripsView(_SignedIn):
+    """GET your saved trips; POST to save one (needs a verified email address)."""
+
+    def get(self, request):
+        claims = self.authenticate(request)
+        return Response({"trips": store.list_trips(claims.uid)})
+
+    def post(self, request):
+        claims = self.authenticate(request)
+        if not claims.email_verified:
+            return Response({"error": "Verify your email address to save trips."}, status=status.HTTP_403_FORBIDDEN)
+        ser = SavedTripSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        data = ser.validated_data
+        trip = {
+            "title": f"{_short(data['origin']['label'])} to {_short(data['destination']['label'])}"[:120],
+            "origin": dict(data["origin"]),
+            "destination": dict(data["destination"]),
+            "load_lb": data["load_lb"],
+            "interval_mi": data["interval_mi"],
+        }
+        try:
+            saved = store.add_trip(claims.uid, trip)
+        except store.DuplicateTrip:
+            return Response({"error": "This trip is already in your saved trips."}, status=status.HTTP_409_CONFLICT)
+        except store.TripLimitReached:
+            return Response(
+                {"error": f"You can keep up to {store.MAX_SAVED_TRIPS} trips. Delete one to save another."},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(saved, status=status.HTTP_201_CREATED)
+
+
+class SavedTripDetailView(_SignedIn):
+    def delete(self, request, trip_id):
+        claims = self.authenticate(request)
+        if not store.delete_trip(claims.uid, trip_id):
+            return Response({"error": "That trip was not found."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(status=status.HTTP_204_NO_CONTENT)

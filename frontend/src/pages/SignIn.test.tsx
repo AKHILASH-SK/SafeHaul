@@ -15,6 +15,7 @@ function fakeAuth(over: Partial<AuthApi> = {}): AuthApi {
     sendPasswordReset: vi.fn().mockResolvedValue(undefined),
     resendVerification: vi.fn().mockResolvedValue(undefined),
     refreshUser: vi.fn().mockResolvedValue(undefined),
+    getIdToken: vi.fn().mockResolvedValue('token'),
     signOut: vi.fn().mockResolvedValue(undefined),
     ...over,
   }

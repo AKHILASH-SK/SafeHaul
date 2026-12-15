@@ -112,8 +112,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const u = auth.currentUser
         if (!u) return
         await u.reload()
-        await u.getIdToken(true) // the verified flag lives in the token that Firestore checks
+        await u.getIdToken(true) // the verified flag lives in the token the API checks
         setState({ status: 'signed-in', user: toUser(u) })
+      }),
+    [],
+  )
+
+  const getIdToken = useCallback(
+    () =>
+      guarded(async () => {
+        const { auth } = await loadAuth()
+        if (!auth.currentUser) throw new AuthFailure('Please sign in again.')
+        return auth.currentUser.getIdToken()
       }),
     [],
   )
@@ -128,8 +138,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const api = useMemo<AuthApi>(
-    () => ({ ...state, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, resendVerification, refreshUser, signOut }),
-    [state, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, resendVerification, refreshUser, signOut],
+    () => ({ ...state, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, resendVerification, refreshUser, getIdToken, signOut }),
+    [state, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, resendVerification, refreshUser, getIdToken, signOut],
   )
 
   return <AuthContext.Provider value={api}>{children}</AuthContext.Provider>

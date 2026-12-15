@@ -28,8 +28,3 @@ export async function loadAuth() {
   const [app, mod] = await Promise.all([loadApp(), import('firebase/auth')])
   return { auth: mod.getAuth(app), mod }
 }
-
-export async function loadFirestore() {
-  const [app, mod] = await Promise.all([loadApp(), import('firebase/firestore')])
-  return { db: mod.getFirestore(app), mod }
-}

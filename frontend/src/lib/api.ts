@@ -30,13 +30,24 @@ export function describeValidation(body: unknown): string {
   return 'Some of the trip details are not valid.'
 }
 
-async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+interface RequestOptions {
+  body?: unknown
+  /** Firebase ID token for endpoints that need a signed-in person. */
+  token?: string
+  signal?: AbortSignal
+}
+
+async function request<T>(method: string, path: string, { body, token, signal }: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = {}
+  if (body !== undefined) headers['Content-Type'] = 'application/json'
+  if (token) headers.Authorization = `Bearer ${token}`
+
   let res: Response
   try {
     res = await fetch(`${BASE}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      method,
+      headers,
+      body: body === undefined ? undefined : JSON.stringify(body),
       signal,
     })
   } catch (err) {
@@ -48,7 +59,7 @@ async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promi
   try {
     data = await res.json()
   } catch {
-    /* non-JSON body: handled below */
+    /* empty or non-JSON body: handled below */
   }
 
   if (res.ok) return data as T
@@ -59,6 +70,8 @@ async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promi
   throw new ApiError('server', message ?? 'Something went wrong on our side. Please try again.', res.status)
 }
 
+const post = <T,>(path: string, body: unknown, signal?: AbortSignal) => request<T>('POST', path, { body, signal })
+
 export const analyzeTrip = (req: TripRequest, signal?: AbortSignal) => post<AnalyzeResponse>('/api/analyze/', req, signal)
 
 export const fetchHeatmap = (
@@ -67,6 +80,16 @@ export const fetchHeatmap = (
   load_lb: number,
   signal?: AbortSignal,
 ) => post<HeatmapResponse>('/api/heatmap/', { routes, depart_at, load_lb }, signal)
+
+/** Saved trips (the server checks the Firebase token and only ever returns the caller's own). */
+export const listSavedTrips = (token: string, signal?: AbortSignal) =>
+  request<{ trips: unknown[] }>('GET', '/api/trips/', { token, signal }).then((r) => r.trips)
+
+export const createSavedTrip = (token: string, trip: Pick<TripRequest, 'origin' | 'destination' | 'load_lb' | 'interval_mi'>) =>
+  request<unknown>('POST', '/api/trips/', { token, body: trip })
+
+export const removeSavedTrip = (token: string, id: string) =>
+  request<null>('DELETE', `/api/trips/${encodeURIComponent(id)}/`, { token })
 
 /** Resolves when the API answers; used to wake a sleeping free-tier server. */
 export async function pingHealth(signal?: AbortSignal): Promise<void> {

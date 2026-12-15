@@ -81,3 +81,9 @@ MAPBOX_TOKEN = os.environ.get("MAPBOX_TOKEN", "")
 
 # Behind Render's proxy
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+# Saved trips: Firebase sign-in tokens are verified against this project, trips live in MongoDB.
+# Both are optional; without them the /api/trips/ endpoints answer 503 and the rest still works.
+FIREBASE_PROJECT_ID = os.environ.get("FIREBASE_PROJECT_ID", "")
+MONGODB_URI = os.environ.get("MONGODB_URI", "")
+MONGODB_DB = os.environ.get("MONGODB_DB", "safehaul")

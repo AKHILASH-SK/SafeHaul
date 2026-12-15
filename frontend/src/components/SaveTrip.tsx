@@ -6,7 +6,7 @@ import type { TripRequest } from '../lib/types'
 
 /** Under the trip summary: save the checked trip, or explain what is needed to save it. */
 export default function SaveTrip({ request }: { request: TripRequest }) {
-  const { status, user, refreshUser, resendVerification } = useAuth()
+  const { status, user, refreshUser, resendVerification, getIdToken } = useAuth()
   const [savedFor, setSavedFor] = useState<TripRequest | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
@@ -79,7 +79,6 @@ export default function SaveTrip({ request }: { request: TripRequest }) {
     )
   }
 
-  const uid = user.uid
   return (
     <div>
       <button
@@ -87,7 +86,7 @@ export default function SaveTrip({ request }: { request: TripRequest }) {
         disabled={busy}
         onClick={() =>
           void act(async () => {
-            await saveTrip(uid, request)
+            await saveTrip(await getIdToken(), request)
             setSavedFor(request)
           }, describeSaveError)
         }

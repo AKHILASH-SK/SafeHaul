@@ -1,16 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { describeSaveError, parseSavedTrip, sameTrip, SavedTripError, tripTitle } from './savedTrips'
+import { ApiError } from './api'
+import { describeSaveError, parseSavedTrip, sameTrip, tripTitle } from './savedTrips'
 
 const origin = { lat: 39.74, lon: -104.99, label: 'Denver, Colorado, United States' }
 const destination = { lat: 41.26, lon: -95.93, label: 'Omaha, Nebraska, United States' }
 const good = { title: 'Denver to Omaha', origin, destination, load_lb: 44000, interval_mi: 25 }
 
 describe('parseSavedTrip', () => {
-  it('accepts a well-formed document and reads Firestore timestamps', () => {
+  it('accepts a well-formed document and reads the saved date', () => {
     const when = new Date('2026-12-15T10:00:00Z')
-    const trip = parseSavedTrip('abc', { ...good, createdAt: { toDate: () => when } })
+    const trip = parseSavedTrip('abc', { ...good, created_at: '2026-12-15T10:00:00+00:00' })
     expect(trip).toMatchObject({ id: 'abc', title: 'Denver to Omaha', load_lb: 44000, interval_mi: 25 })
-    expect(trip?.createdAt).toBe(when)
+    expect(trip?.createdAt?.getTime()).toBe(when.getTime())
+  })
+
+  it('ignores a malformed date', () => {
+    expect(parseSavedTrip('a', { ...good, created_at: 'yesterday-ish' })?.createdAt).toBeNull()
   })
 
   it('builds a title when none is stored', () => {
@@ -48,9 +53,13 @@ describe('messages', () => {
     expect(tripTitle(origin, destination)).toBe('Denver, Colorado to Omaha, Nebraska')
   })
 
-  it('explains the common failures and hides raw errors', () => {
-    expect(describeSaveError(new SavedTripError('Already saved.'))).toBe('Already saved.')
-    expect(describeSaveError({ code: 'permission-denied' })).toMatch(/verify your email/i)
+  it("shows the server's own wording for the cases it explains, and hides anything else", () => {
+    expect(describeSaveError(new ApiError('server', 'This trip is already in your saved trips.', 409))).toBe(
+      'This trip is already in your saved trips.',
+    )
+    expect(describeSaveError(new ApiError('server', 'Verify your email address to save trips.', 403))).toMatch(/verify your email/i)
+    expect(describeSaveError(new ApiError('network', "Can't reach the SafeHaul server. Check your connection and try again."))).toMatch(/reach/)
     expect(describeSaveError(new Error('internal path /users/uid42'))).toBe('Could not save the trip. Please try again.')
+    expect(describeSaveError(undefined)).toBe('Could not save the trip. Please try again.')
   })
 })

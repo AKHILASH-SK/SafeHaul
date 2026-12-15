@@ -4,14 +4,14 @@ import { useAuth } from '../auth/useAuth'
 import { formatPounds } from '../lib/format'
 import { deleteTrip, listTrips, MAX_SAVED_TRIPS, type SavedTrip } from '../lib/savedTrips'
 
-type Load = { kind: 'loading' } | { kind: 'error' } | { kind: 'ready'; trips: SavedTrip[] }
+type Load = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; trips: SavedTrip[] }
 
 function savedOn(d: Date | null): string {
   return d ? d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''
 }
 
 export default function Trips() {
-  const { status, user, resendVerification, refreshUser } = useAuth()
+  const { status, user, resendVerification, refreshUser, getIdToken } = useAuth()
   const navigate = useNavigate()
   const [load, setLoad] = useState<Load>({ kind: 'loading' })
   const [confirming, setConfirming] = useState<string | null>(null)
@@ -23,14 +23,16 @@ export default function Trips() {
   useEffect(() => {
     if (!uid) return
     let cancelled = false
-    listTrips(uid).then(
-      (trips) => !cancelled && setLoad({ kind: 'ready', trips }),
-      () => !cancelled && setLoad({ kind: 'error' }),
-    )
+    getIdToken()
+      .then(listTrips)
+      .then(
+        (trips) => !cancelled && setLoad({ kind: 'ready', trips }),
+        (err: unknown) => !cancelled && setLoad({ kind: 'error', message: err instanceof Error ? err.message : '' }),
+      )
     return () => {
       cancelled = true
     }
-  }, [uid, attempt])
+  }, [uid, attempt, getIdToken])
 
   if (status === 'unavailable') return <Navigate to="/signin" replace />
   if (status === 'signed-out') return <Navigate to="/signin?next=/trips" replace />
@@ -39,7 +41,7 @@ export default function Trips() {
     if (!uid) return
     setConfirming(null)
     try {
-      await deleteTrip(uid, id)
+      await deleteTrip(await getIdToken(), id)
       setLoad((l) => (l.kind === 'ready' ? { kind: 'ready', trips: l.trips.filter((t) => t.id !== id) } : l))
     } catch {
       setNote('Could not delete that trip. Please try again.')
@@ -86,7 +88,7 @@ export default function Trips() {
 
         {status === 'signed-in' && load.kind === 'error' && (
           <div role="alert" className="rounded-xl border border-risk-severe/40 bg-risk-severe/10 p-4 text-sm text-risk-severe">
-            <p>Could not load your trips. Check your connection and try again.</p>
+            <p>{load.message || 'Could not load your trips. Check your connection and try again.'}</p>
             <button type="button" onClick={() => {
                 setLoad({ kind: 'loading' })
                 setAttempt((n) => n + 1)

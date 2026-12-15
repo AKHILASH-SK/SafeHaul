@@ -1,8 +1,8 @@
+import { ApiError, createSavedTrip, listSavedTrips, removeSavedTrip } from './api'
 import { shortPlace } from './format'
-import { loadFirestore } from './firebase'
 import type { Interval, Place, TripRequest } from './types'
 
-/** Keeps one person's list, and the Firestore query, small. Mirrored in firestore.rules. */
+/** Keeps one person's list small. The server enforces the same limit. */
 export const MAX_SAVED_TRIPS = 50
 
 export interface SavedTrip {
@@ -14,8 +14,6 @@ export interface SavedTrip {
   interval_mi: Interval
   createdAt: Date | null
 }
-
-export class SavedTripError extends Error {}
 
 export function tripTitle(origin: Place, destination: Place): string {
   return `${shortPlace(origin.label)} to ${shortPlace(destination.label)}`.slice(0, 120)
@@ -31,11 +29,14 @@ function parsePlace(v: unknown): Place | null {
 
 function parseDate(v: unknown): Date | null {
   if (v instanceof Date) return v
-  const toDate = (v as { toDate?: unknown } | null)?.toDate
-  return typeof toDate === 'function' ? (toDate.call(v) as Date) : null
+  if (typeof v === 'string') {
+    const d = new Date(v)
+    return Number.isNaN(d.getTime()) ? null : d
+  }
+  return null
 }
 
-/** Checks data from the database (or router state) before the app trusts it. */
+/** Checks data from the API (or router state) before the app trusts it. */
 export function parseSavedTrip(id: string, data: unknown): SavedTrip | null {
   if (!data || typeof data !== 'object') return null
   const d = data as Record<string, unknown>
@@ -53,7 +54,7 @@ export function parseSavedTrip(id: string, data: unknown): SavedTrip | null {
     destination,
     load_lb: load,
     interval_mi: interval,
-    createdAt: parseDate(d.createdAt),
+    createdAt: parseDate(d.created_at ?? d.createdAt),
   }
 }
 
@@ -62,42 +63,32 @@ export function sameTrip(a: Pick<SavedTrip, 'origin' | 'destination' | 'load_lb'
   return near(a.origin, b.origin) && near(a.destination, b.destination) && a.load_lb === b.load_lb && a.interval_mi === b.interval_mi
 }
 
-export async function listTrips(uid: string): Promise<SavedTrip[]> {
-  const { db, mod } = await loadFirestore()
-  const q = mod.query(mod.collection(db, 'users', uid, 'trips'), mod.orderBy('createdAt', 'desc'), mod.limit(MAX_SAVED_TRIPS))
-  const snap = await mod.getDocs(q)
-  return snap.docs.flatMap((d) => {
-    const trip = parseSavedTrip(d.id, d.data())
+export async function listTrips(token: string): Promise<SavedTrip[]> {
+  const raw = await listSavedTrips(token)
+  return raw.flatMap((item) => {
+    const id = (item as { id?: unknown } | null)?.id
+    const trip = typeof id === 'string' ? parseSavedTrip(id, item) : null
     return trip ? [trip] : []
   })
 }
 
-/** Saves a trip you checked. Refuses duplicates and a full list, with a message to show. */
-export async function saveTrip(uid: string, req: TripRequest): Promise<void> {
-  const existing = await listTrips(uid)
-  const candidate = { origin: req.origin, destination: req.destination, load_lb: req.load_lb, interval_mi: req.interval_mi }
-  if (existing.some((t) => sameTrip(t, candidate))) throw new SavedTripError('This trip is already in your saved trips.')
-  if (existing.length >= MAX_SAVED_TRIPS) {
-    throw new SavedTripError(`You can keep up to ${MAX_SAVED_TRIPS} trips. Delete one to save another.`)
-  }
-  const { db, mod } = await loadFirestore()
-  await mod.addDoc(mod.collection(db, 'users', uid, 'trips'), {
-    title: tripTitle(req.origin, req.destination),
-    ...candidate,
-    createdAt: mod.serverTimestamp(),
+/** Saves a trip you checked. The server refuses duplicates and a full list, with a message to show. */
+export async function saveTrip(token: string, req: TripRequest): Promise<void> {
+  await createSavedTrip(token, {
+    origin: req.origin,
+    destination: req.destination,
+    load_lb: req.load_lb,
+    interval_mi: req.interval_mi,
   })
 }
 
-export async function deleteTrip(uid: string, id: string): Promise<void> {
-  const { db, mod } = await loadFirestore()
-  await mod.deleteDoc(mod.doc(db, 'users', uid, 'trips', id))
+export async function deleteTrip(token: string, id: string): Promise<void> {
+  await removeSavedTrip(token, id)
 }
 
-/** Firestore refuses writes for rule or network reasons; say what the person can do about it. */
+/** The server's own messages are written for people ("Verify your email…"), so show those. */
 export function describeSaveError(err: unknown): string {
-  if (err instanceof SavedTripError) return err.message
-  const code = (err as { code?: string } | null)?.code
-  if (code === 'permission-denied') return 'Saving was refused. Verify your email address first, then try again.'
-  if (code === 'unavailable' || code === 'failed-precondition') return 'Could not reach the database. Check your connection and try again.'
+  if (err instanceof ApiError && err.kind !== 'validation' && err.message) return err.message
+  if (err instanceof Error && err.name === 'AuthFailure') return err.message
   return 'Could not save the trip. Please try again.'
 }

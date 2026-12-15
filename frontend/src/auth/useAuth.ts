@@ -11,7 +11,9 @@ export interface AuthUser {
 }
 
 /** An error whose message is safe to show to the person using the app. */
-export class AuthFailure extends Error {}
+export class AuthFailure extends Error {
+  override name = 'AuthFailure'
+}
 
 export interface AuthState {
   status: AuthStatus
@@ -27,6 +29,8 @@ export interface AuthApi extends AuthState {
   resendVerification: () => Promise<void>
   /** Re-reads the account, e.g. after the person clicked the link in the verification email. */
   refreshUser: () => Promise<void>
+  /** A fresh Firebase ID token to send to the API with the person's requests. */
+  getIdToken: () => Promise<string>
   signOut: () => Promise<void>
 }
 

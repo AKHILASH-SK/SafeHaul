@@ -122,7 +122,9 @@ class FetchTests(SimpleTestCase):
                 if fail_lat is not None and abs(lat - fail_lat) < 0.01:
                     return FakeResponse({}, 404)
                 return FakeResponse({"properties": {"forecastGridData": f"https://api.weather.gov/gridpoints/X/{lat}"}})
-            return FakeResponse({"properties": grid()})
+            # Forecast data that always covers "now", whatever time the tests run.
+            begin = (datetime.now(timezone.utc) - timedelta(hours=6)).replace(minute=0, second=0, microsecond=0)
+            return FakeResponse({"properties": grid(wind=[(f"{begin.isoformat()}/PT48H", 16.0934)])})
 
         return get, calls
 
