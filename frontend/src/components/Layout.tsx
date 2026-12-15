@@ -1,4 +1,5 @@
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import UserMenu from './UserMenu'
 
 export function LogoMark({ size = 30 }: { size?: number }) {
   return (
@@ -51,6 +52,7 @@ export default function Layout() {
             <Link to="/plan" className="btn-sign ml-2 whitespace-nowrap px-4 py-1.5 text-sm">
               Plan a trip
             </Link>
+            <UserMenu />
           </nav>
         </div>
       </header>

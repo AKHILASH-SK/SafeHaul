@@ -1,16 +1,18 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { BackupWeatherBanner, ErrorBanner, ServerStatusBanner, SyntheticWeatherBanner, WarningList } from '../components/Banners'
 import CheckpointTable from '../components/CheckpointTable'
 import type { HeatState } from '../components/HeatmapPanel'
 import MapArea from '../components/MapArea'
 import type { FocusRequest } from '../components/MapView'
 import Recommendation from '../components/Recommendation'
+import SaveTrip from '../components/SaveTrip'
 import RouteCard from '../components/RouteCard'
 import TripForm from '../components/TripForm'
 import { useServerStatus } from '../hooks/useServerStatus'
 import { analyzeTrip, ApiError, fetchHeatmap } from '../lib/api'
-import { defaultDeparture, formatDateTime, formatPounds } from '../lib/format'
+import { defaultDeparture, formatDateTime, formatPounds, shortPlace } from '../lib/format'
+import { parseSavedTrip } from '../lib/savedTrips'
 import { PRESETS, type TripPreset } from '../lib/presets'
 import type { AnalyzeResponse, TripRequest } from '../lib/types'
 
@@ -104,6 +106,8 @@ const Sidebar = memo(function Sidebar({ analysis, selectedId, onSelect, onSubmit
         </div>
       )}
 
+      {result && request && !showForm && <SaveTrip request={request} />}
+
       <div hidden={!showForm}>
         <TripForm busy={loading} onSubmit={submit} initialPreset={initialPreset} />
       </div>
@@ -131,9 +135,10 @@ const Sidebar = memo(function Sidebar({ analysis, selectedId, onSelect, onSubmit
   )
 })
 
-/** "Denver, Colorado, United States" becomes "Denver, Colorado". */
-function shortPlace(label: string): string {
-  return label.replace(/,\s*United States$/, '')
+/** A trip opened from "My trips" arrives as router state; anything unexpected is ignored. */
+function presetFromState(state: unknown): TripPreset | null {
+  const saved = parseSavedTrip('saved', (state as { trip?: unknown } | null)?.trip)
+  return saved ? { id: saved.id, title: saved.title, note: '', origin: saved.origin, destination: saved.destination, load_lb: saved.load_lb, interval_mi: saved.interval_mi } : null
 }
 
 export default function Planner() {
@@ -143,7 +148,10 @@ export default function Planner() {
   const [focus, setFocus] = useState<FocusRequest | null>(null)
   const [request, setRequest] = useState<TripRequest | null>(null)
   const [params] = useSearchParams()
-  const [initialPreset] = useState(() => PRESETS.find((p) => p.id === params.get('trip')) ?? null)
+  const location = useLocation()
+  const [initialPreset] = useState(
+    () => PRESETS.find((p) => p.id === params.get('trip')) ?? presetFromState(location.state),
+  )
 
   const lastRequest = useRef<TripRequest | null>(null)
   const analysisAbort = useRef<AbortController | null>(null)
@@ -218,7 +226,7 @@ export default function Planner() {
         destination: initialPreset.destination,
         depart_at: defaultDeparture().toISOString(),
         load_lb: initialPreset.load_lb,
-        interval_mi: 25,
+        interval_mi: initialPreset.interval_mi ?? 25,
       })
     }, 0)
     return () => clearTimeout(id)

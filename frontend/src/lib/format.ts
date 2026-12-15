@@ -49,3 +49,8 @@ export function defaultDeparture(now: Date = new Date()): Date {
 export function formatMile(mi: number): string {
   return Number.isInteger(mi) ? String(mi) : mi.toFixed(1)
 }
+
+/** "Denver, Colorado, United States" becomes "Denver, Colorado". */
+export function shortPlace(label: string): string {
+  return label.replace(/,\s*United States$/, '')
+}

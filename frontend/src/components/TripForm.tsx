@@ -36,7 +36,7 @@ export default function TripForm({ busy, onSubmit, initialPreset = null }: Props
   const [destination, setDestination] = useState<Place | null>(initialPreset?.destination ?? null)
   const [depart, setDepart] = useState(() => toLocalInputValue(defaultDeparture()))
   const [load, setLoad] = useState(initialPreset ? String(initialPreset.load_lb) : '42000')
-  const [interval, setInterval] = useState<Interval>(25)
+  const [interval, setInterval] = useState<Interval>(initialPreset?.interval_mi ?? 25)
   const [errors, setErrors] = useState<Errors>({})
 
   const [bounds] = useState(() => {

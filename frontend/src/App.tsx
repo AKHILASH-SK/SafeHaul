@@ -1,8 +1,11 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
+import { AuthProvider } from './auth/AuthProvider'
 import Layout from './components/Layout'
 import Home from './pages/Home'
 import Methodology from './pages/Methodology'
+import SignIn from './pages/SignIn'
+import Trips from './pages/Trips'
 
 // The planner pulls in the map library, so it loads only when someone opens /plan.
 const Planner = lazy(() => import('./pages/Planner'))
@@ -45,6 +48,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <AuthProvider>
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Home />} />
@@ -57,9 +61,12 @@ export default function App() {
             }
           />
           <Route path="methodology" element={<Methodology />} />
+          <Route path="signin" element={<SignIn />} />
+          <Route path="trips" element={<Trips />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
+      </AuthProvider>
     </BrowserRouter>
   )
 }

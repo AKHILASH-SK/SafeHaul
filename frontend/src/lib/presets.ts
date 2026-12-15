@@ -1,4 +1,4 @@
-import type { Place } from './types'
+import type { Interval, Place } from './types'
 
 export interface TripPreset {
   id: string
@@ -7,6 +7,8 @@ export interface TripPreset {
   origin: Place
   destination: Place
   load_lb: number
+  /** Saved trips remember their checkpoint spacing; examples use the default. */
+  interval_mi?: Interval
 }
 
 /**
