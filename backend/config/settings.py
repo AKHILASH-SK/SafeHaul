@@ -87,3 +87,9 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 FIREBASE_PROJECT_ID = os.environ.get("FIREBASE_PROJECT_ID", "")
 MONGODB_URI = os.environ.get("MONGODB_URI", "")
 MONGODB_DB = os.environ.get("MONGODB_DB", "safehaul")
+
+# When true, trip and heatmap requests need a signed-in person with a verified email.
+# Keeps the Mapbox and weather quotas for real users. Off by default so local work needs no Firebase.
+REQUIRE_SIGN_IN = os.environ.get("REQUIRE_SIGN_IN", "").strip().lower() in ("1", "true", "yes")
+
+TEST_RUNNER = "config.test_runner.IsolatedRunner"

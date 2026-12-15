@@ -1,3 +1,4 @@
+import { parseProfile, type Profile, type ProfileInput } from './roles'
 import type { AnalyzeResponse, HeatmapResponse, TripRequest } from './types'
 
 const BASE: string = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
@@ -70,16 +71,31 @@ async function request<T>(method: string, path: string, { body, token, signal }:
   throw new ApiError('server', message ?? 'Something went wrong on our side. Please try again.', res.status)
 }
 
-const post = <T,>(path: string, body: unknown, signal?: AbortSignal) => request<T>('POST', path, { body, signal })
+const post = <T,>(path: string, body: unknown, signal?: AbortSignal, token?: string) =>
+  request<T>('POST', path, { body, signal, token })
 
-export const analyzeTrip = (req: TripRequest, signal?: AbortSignal) => post<AnalyzeResponse>('/api/analyze/', req, signal)
+/** `token` is the signed-in person's Firebase ID token; the server requires it once sign-in is on. */
+export const analyzeTrip = (req: TripRequest, signal?: AbortSignal, token?: string) =>
+  post<AnalyzeResponse>('/api/analyze/', req, signal, token)
 
 export const fetchHeatmap = (
   routes: [number, number][][],
   depart_at: string,
   load_lb: number,
   signal?: AbortSignal,
-) => post<HeatmapResponse>('/api/heatmap/', { routes, depart_at, load_lb }, signal)
+  token?: string,
+) => post<HeatmapResponse>('/api/heatmap/', { routes, depart_at, load_lb }, signal, token)
+
+/** The signed-in person's profile; null until they have finished signing up. */
+export const getProfile = (token: string, signal?: AbortSignal): Promise<Profile | null> =>
+  request<{ profile: unknown }>('GET', '/api/me/', { token, signal }).then((r) => (r.profile === null ? null : parseProfile(r.profile)))
+
+export const saveProfile = (token: string, input: ProfileInput): Promise<Profile> =>
+  request<{ profile: unknown }>('POST', '/api/me/', { token, body: input }).then((r) => {
+    const profile = parseProfile(r.profile)
+    if (!profile) throw new ApiError('server', 'Something went wrong on our side. Please try again.')
+    return profile
+  })
 
 /** Saved trips (the server checks the Firebase token and only ever returns the caller's own). */
 export const listSavedTrips = (token: string, signal?: AbortSignal) =>

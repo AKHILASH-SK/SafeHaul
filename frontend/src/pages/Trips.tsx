@@ -11,7 +11,7 @@ function savedOn(d: Date | null): string {
 }
 
 export default function Trips() {
-  const { status, user, resendVerification, refreshUser, getIdToken } = useAuth()
+  const { status, user, getIdToken } = useAuth()
   const navigate = useNavigate()
   const [load, setLoad] = useState<Load>({ kind: 'loading' })
   const [confirming, setConfirming] = useState<string | null>(null)
@@ -34,8 +34,8 @@ export default function Trips() {
     }
   }, [uid, attempt, getIdToken])
 
+  // Saved trips need accounts; a copy without sign-in settings has none.
   if (status === 'unavailable') return <Navigate to="/signin" replace />
-  if (status === 'signed-out') return <Navigate to="/signin?next=/trips" replace />
 
   async function remove(id: string) {
     if (!uid) return
@@ -62,19 +62,6 @@ export default function Trips() {
         </Link>
       </div>
 
-      {user && !user.emailVerified && (
-        <div className="mt-8 rounded-xl border border-risk-moderate/40 bg-risk-moderate/10 p-4 text-sm leading-relaxed text-ink-100">
-          <p>Verify your email address ({user.email}) to save new trips.</p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={() => void refreshUser().then(() => setNote('')).catch(() => setNote('Could not check. Try again.'))} className="btn-ghost px-3.5 py-2">
-              I have verified
-            </button>
-            <button type="button" onClick={() => void resendVerification().then(() => setNote('Link sent again.')).catch(() => setNote('Could not send. Try again.'))} className="btn-ghost px-3.5 py-2">
-              Send the link again
-            </button>
-          </div>
-        </div>
-      )}
       {note && <p role="status" className="mt-4 text-sm text-ink-300">{note}</p>}
 
       <div className="mt-10">

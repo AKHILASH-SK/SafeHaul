@@ -4,27 +4,16 @@ import { useAuth } from '../auth/useAuth'
 import { describeSaveError, saveTrip } from '../lib/savedTrips'
 import type { TripRequest } from '../lib/types'
 
-/** Under the trip summary: save the checked trip, or explain what is needed to save it. */
+/** Under the trip summary: save the checked trip to the person's account. */
 export default function SaveTrip({ request }: { request: TripRequest }) {
-  const { status, user, refreshUser, resendVerification, getIdToken } = useAuth()
+  const { status, getIdToken } = useAuth()
   const [savedFor, setSavedFor] = useState<TripRequest | null>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [isError, setIsError] = useState(false)
 
-  if (status === 'unavailable' || status === 'loading') return null
-
-  if (!user) {
-    return (
-      <p className="text-sm text-ink-300">
-        Want to keep this trip?{' '}
-        <Link to="/signin?next=/plan" className="font-semibold text-white underline underline-offset-4">
-          Sign in
-        </Link>{' '}
-        to save it.
-      </p>
-    )
-  }
+  // The planner sits behind the sign-in gate, so this is only ever shown to a verified account.
+  if (status !== 'signed-in') return null
 
   async function act(action: () => Promise<string | void>, failure: (e: unknown) => string) {
     setBusy(true)
@@ -39,33 +28,6 @@ export default function SaveTrip({ request }: { request: TripRequest }) {
     } finally {
       setBusy(false)
     }
-  }
-
-  if (!user.emailVerified) {
-    return (
-      <div className="rounded-xl border border-ink-700 bg-ink-900 p-3.5 text-sm">
-        <p className="text-ink-200">Verify your email address to save trips. We sent a link to {user.email}.</p>
-        <div className="mt-2.5 flex flex-wrap gap-2">
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void act(async () => { await refreshUser() }, (e) => (e instanceof Error ? e.message : 'Could not check. Try again.'))}
-            className="btn-ghost px-3 py-1.5"
-          >
-            I have verified
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void act(async () => { await resendVerification(); return 'Link sent again.' }, (e) => (e instanceof Error ? e.message : 'Could not send. Try again.'))}
-            className="btn-ghost px-3 py-1.5"
-          >
-            Send the link again
-          </button>
-        </div>
-        {message && <p role={isError ? 'alert' : 'status'} className={`mt-2 ${isError ? 'text-risk-severe' : 'text-ink-300'}`}>{message}</p>}
-      </div>
-    )
   }
 
   if (savedFor === request) {

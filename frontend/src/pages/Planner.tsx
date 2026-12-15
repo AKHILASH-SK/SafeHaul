@@ -9,6 +9,7 @@ import Recommendation from '../components/Recommendation'
 import SaveTrip from '../components/SaveTrip'
 import RouteCard from '../components/RouteCard'
 import TripForm from '../components/TripForm'
+import { useAuth } from '../auth/useAuth'
 import { useServerStatus } from '../hooks/useServerStatus'
 import { analyzeTrip, ApiError, fetchHeatmap } from '../lib/api'
 import { defaultDeparture, formatDateTime, formatPounds, shortPlace } from '../lib/format'
@@ -142,6 +143,7 @@ function presetFromState(state: unknown): TripPreset | null {
 }
 
 export default function Planner() {
+  const { status: authStatus, getIdToken } = useAuth()
   const [analysis, setAnalysis] = useState<Analysis>({ kind: 'idle' })
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [heat, setHeat] = useState<HeatState | null>(null)
@@ -158,6 +160,12 @@ export default function Planner() {
   const heatAbort = useRef<AbortController | null>(null)
   const nonce = useRef(0)
 
+  // The API asks for the person's sign-in token; without Firebase settings (local development) it asks for none.
+  const tokenFor = useCallback(
+    async () => (authStatus === 'signed-in' ? await getIdToken() : undefined),
+    [authStatus, getIdToken],
+  )
+
   const loadHeatmap = useCallback(async (result: AnalyzeResponse) => {
     heatAbort.current?.abort()
     const controller = new AbortController()
@@ -169,13 +177,14 @@ export default function Planner() {
         result.departure,
         result.load_lb,
         controller.signal,
+        await tokenFor(),
       )
       if (!controller.signal.aborted) setHeat({ kind: 'ready', data })
     } catch (err) {
       if (err instanceof ApiError && err.kind === 'aborted') return
       setHeat({ kind: 'error', message: err instanceof ApiError ? err.message : 'The heatmap could not be loaded.' })
     }
-  }, [])
+  }, [tokenFor])
 
   const run = useCallback(
     async (req: TripRequest) => {
@@ -192,7 +201,7 @@ export default function Planner() {
       const slowTimer = setTimeout(() => setAnalysis((a) => (a.kind === 'loading' ? { kind: 'loading', slow: true } : a)), 8000)
 
       try {
-        const result = await analyzeTrip(req, controller.signal)
+        const result = await analyzeTrip(req, controller.signal, await tokenFor())
         if (controller.signal.aborted) return
         const pick = result.routes.find((r) => r.recommended) ?? [...result.routes].sort((a, b) => a.rank - b.rank)[0]
         setSelectedId(pick?.id ?? null)
@@ -205,7 +214,7 @@ export default function Planner() {
         clearTimeout(slowTimer)
       }
     },
-    [loadHeatmap],
+    [loadHeatmap, tokenFor],
   )
 
   useEffect(

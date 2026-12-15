@@ -33,6 +33,7 @@ class Claims:
     uid: str
     email: str | None
     email_verified: bool
+    provider: str | None = None  # 'google.com', 'password', ...
 
 
 _jwk_client: jwt.PyJWKClient | None = None
@@ -51,10 +52,10 @@ def verify_bearer(header: str | None) -> Claims:
     if not project:
         raise AuthError("Sign-in is not set up on this server.", status=503)
     if not header or not header.lower().startswith("bearer "):
-        raise AuthError("Sign in to use saved trips.")
+        raise AuthError("Sign in to continue.")
     token = header[7:].strip()
     if not token or len(token) > 8192:
-        raise AuthError("Sign in to use saved trips.")
+        raise AuthError("Sign in to continue.")
     try:
         key = _signing_key(token)
         payload = jwt.decode(
@@ -75,4 +76,11 @@ def verify_bearer(header: str | None) -> Claims:
     if not isinstance(uid, str) or not uid or len(uid) > 128:
         raise AuthError("Your sign-in is not valid. Please sign in again.")
     email = payload.get("email")
-    return Claims(uid=uid, email=email if isinstance(email, str) else None, email_verified=payload.get("email_verified") is True)
+    firebase = payload.get("firebase")
+    provider = firebase.get("sign_in_provider") if isinstance(firebase, dict) else None
+    return Claims(
+        uid=uid,
+        email=email if isinstance(email, str) else None,
+        email_verified=payload.get("email_verified") is True,
+        provider=provider if isinstance(provider, str) else None,
+    )

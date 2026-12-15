@@ -74,10 +74,39 @@ class HeatmapRequestSerializer(serializers.Serializer):
         return TripRequestSerializer().validate_depart_at(value)
 
 
-class HeatmapView(APIView):
+class _SignedIn(APIView):
+    """Base for views that need a verified Firebase sign-in. Errors are plain {"error": ...}."""
+
+    def authenticate(self, request) -> Claims:
+        return verify_bearer(request.headers.get("Authorization"))
+
+    def handle_exception(self, exc):
+        if isinstance(exc, AuthError):
+            return Response({"error": exc.message}, status=exc.status)
+        if isinstance(exc, store.StoreNotConfigured):
+            return Response({"error": "Saved trips are not available on this server."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        if isinstance(exc, PyMongoError):
+            log.warning("saved-trips database error: %s", type(exc).__name__)
+            return Response({"error": "Could not reach the database. Please try again."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        return super().handle_exception(exc)
+
+
+class _GatedView(_SignedIn):
+    """Planner endpoints: open when REQUIRE_SIGN_IN is off, otherwise a verified sign-in is needed."""
+
+    def gate(self, request) -> None:
+        if not settings.REQUIRE_SIGN_IN:
+            return
+        claims = self.authenticate(request)
+        if not claims.email_verified:
+            raise AuthError("Verify your email address to continue.", status=403)
+
+
+class HeatmapView(_GatedView):
     """POST route geometries, get a 48-hour risk grid for the corridor."""
 
     def post(self, request):
+        self.gate(request)
         ser = HeatmapRequestSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         data = ser.validated_data
@@ -89,10 +118,11 @@ class HeatmapView(APIView):
         return Response(result)
 
 
-class AnalyzeView(APIView):
+class AnalyzeView(_GatedView):
     """POST a trip, get back every route with checkpoints, risk and a recommendation."""
 
     def post(self, request):
+        self.gate(request)
         ser = TripRequestSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
         data = ser.validated_data
@@ -134,23 +164,6 @@ def _short(label: str) -> str:
     return label.removesuffix(", United States")
 
 
-class _SignedIn(APIView):
-    """Base for views that need a verified Firebase sign-in. Errors are plain {"error": ...}."""
-
-    def authenticate(self, request) -> Claims:
-        return verify_bearer(request.headers.get("Authorization"))
-
-    def handle_exception(self, exc):
-        if isinstance(exc, AuthError):
-            return Response({"error": exc.message}, status=exc.status)
-        if isinstance(exc, store.StoreNotConfigured):
-            return Response({"error": "Saved trips are not available on this server."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
-        if isinstance(exc, PyMongoError):
-            log.warning("saved-trips database error: %s", type(exc).__name__)
-            return Response({"error": "Could not reach the database. Please try again."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
-        return super().handle_exception(exc)
-
-
 class SavedTripsView(_SignedIn):
     """GET your saved trips; POST to save one (needs a verified email address)."""
 
@@ -190,3 +203,33 @@ class SavedTripDetailView(_SignedIn):
         if not store.delete_trip(claims.uid, trip_id):
             return Response({"error": "That trip was not found."}, status=status.HTTP_404_NOT_FOUND)
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class ProfileSerializer(serializers.Serializer):
+    name = serializers.CharField(min_length=2, max_length=80, trim_whitespace=True)
+    role = serializers.ChoiceField(choices=store.ROLES)
+    company = serializers.CharField(max_length=100, required=False, allow_blank=True, default="", trim_whitespace=True)
+
+
+class MeView(_SignedIn):
+    """GET your profile (null until you finish signing up); POST to save it."""
+
+    def verified_claims(self, request) -> Claims:
+        claims = self.authenticate(request)
+        if not claims.email_verified:
+            raise AuthError("Verify your email address to continue.", status=403)
+        return claims
+
+    def get(self, request):
+        claims = self.verified_claims(request)
+        return Response({"profile": store.get_profile(claims.uid)})
+
+    def post(self, request):
+        claims = self.verified_claims(request)
+        ser = ProfileSerializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        data = ser.validated_data
+        profile = store.save_profile(
+            claims.uid, email=claims.email, provider=claims.provider, name=data["name"], role=data["role"], company=data["company"]
+        )
+        return Response({"profile": profile}, status=status.HTTP_200_OK)

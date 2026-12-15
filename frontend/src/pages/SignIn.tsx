@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { AuthFailure, useAuth } from '../auth/useAuth'
 import { safeNext } from '../auth/safeNext'
 
@@ -20,15 +20,14 @@ function GoogleMark() {
 }
 
 const TITLES: Record<Mode, { h: string; sub: string }> = {
-  signin: { h: 'Sign in', sub: 'Save the trips you check and run them again in one click.' },
-  signup: { h: 'Create your account', sub: 'Free. Saved trips follow you to any device.' },
+  signin: { h: 'Sign in', sub: 'Welcome back. Pick up where you left off.' },
+  signup: { h: 'Create your account', sub: 'Free. It takes a minute, and your trips follow you to any device.' },
   reset: { h: 'Reset your password', sub: 'Enter your email and we will send you a link to choose a new one.' },
 }
 
 export default function SignIn() {
-  const { status, user, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, resendVerification } = useAuth()
+  const { status, user, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset } = useAuth()
   const [params] = useSearchParams()
-  const navigate = useNavigate()
   const next = safeNext(params.get('next'))
 
   const [mode, setMode] = useState<Mode>(params.get('mode') === 'signup' ? 'signup' : 'signin')
@@ -37,10 +36,8 @@ export default function SignIn() {
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [busy, setBusy] = useState(false)
-  // Signing up signs the person in before the "check your inbox" step; don't skip that step.
-  const [hold, setHold] = useState(false)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState<'reset-sent' | 'verify-sent' | null>(null)
+  const [notice, setNotice] = useState<'reset-sent' | null>(null)
   const [fieldErrors, setFieldErrors] = useState<{ name?: string; email?: string; password?: string }>({})
 
   if (status === 'unavailable') {
@@ -48,7 +45,7 @@ export default function SignIn() {
       <Shell>
         <h1 className="text-3xl font-extrabold text-white">Sign-in is not set up here</h1>
         <p className="mt-3 leading-relaxed text-ink-300">
-          This copy of SafeHaul was started without its sign-in settings. You can still plan trips without an account.
+          This copy of SafeHaul was started without its sign-in settings, so the planner is open to everyone here.
         </p>
         <Link to="/plan" className="btn-sign mt-8 px-6 py-3">
           Plan a trip
@@ -57,8 +54,8 @@ export default function SignIn() {
     )
   }
 
-  // Already signed in (and not in the middle of signing up): go on.
-  if (status === 'signed-in' && user && !hold) return <Navigate to={next} replace />
+  // Signed in (including the moment right after signing in or up): the gate at the destination takes it from here.
+  if (status === 'signed-in' && user) return <Navigate to={next} replace />
 
   function switchMode(m: Mode) {
     setMode(m)
@@ -79,14 +76,13 @@ export default function SignIn() {
     return Object.keys(f).length === 0
   }
 
-  async function run(action: () => Promise<void>, after: () => void) {
+  async function run(action: () => Promise<void>, after?: () => void) {
     setBusy(true)
     setError('')
     try {
       await action()
-      after()
+      after?.()
     } catch (err) {
-      setHold(false)
       setError(err instanceof AuthFailure ? err.message : 'Something went wrong. Please try again.')
     } finally {
       setBusy(false)
@@ -96,48 +92,16 @@ export default function SignIn() {
   function submit(ev: FormEvent) {
     ev.preventDefault()
     if (!validate()) return
-    if (mode === 'signin') void run(() => signInWithEmail(email, password), () => navigate(next, { replace: true }))
-    else if (mode === 'signup') {
-      setHold(true)
-      void run(() => signUpWithEmail(name, email, password), () => setNotice('verify-sent'))
-    }
+    // Signing in changes the auth state, and the redirect above does the rest.
+    if (mode === 'signin') void run(() => signInWithEmail(email, password))
+    else if (mode === 'signup') void run(() => signUpWithEmail(name, email, password))
     else void run(() => sendPasswordReset(email), () => setNotice('reset-sent'))
   }
 
   function google() {
-    void run(
-      async () => {
-        const done = await signInWithGoogle()
-        if (done) navigate(next, { replace: true })
-      },
-      () => undefined,
-    )
-  }
-
-  if (notice === 'verify-sent') {
-    return (
-      <Shell>
-        <h1 className="text-3xl font-extrabold text-white">Check your inbox</h1>
-        <p className="mt-3 leading-relaxed text-ink-300">
-          We sent a verification link to <strong className="text-white wrap-anywhere">{email.trim()}</strong>. Open it to
-          confirm your address. You need that to save trips, but you can plan trips right away.
-        </p>
-        <div className="mt-8 flex flex-wrap items-center gap-4">
-          <button type="button" onClick={() => navigate(next, { replace: true })} className="btn-sign px-6 py-3">
-            Continue
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void run(resendVerification, () => undefined)}
-            className="font-medium text-ink-100 underline decoration-ink-500 underline-offset-[6px] hover:decoration-white"
-          >
-            Send the link again
-          </button>
-        </div>
-        {error && <p role="alert" className="mt-4 text-sm text-risk-severe">{error}</p>}
-      </Shell>
-    )
+    void run(async () => {
+      await signInWithGoogle()
+    })
   }
 
   if (notice === 'reset-sent') {
@@ -159,7 +123,7 @@ export default function SignIn() {
   const errId = (k: string) => `${k}-error`
 
   return (
-    <Shell>
+    <Shell gated={params.has('next')}>
       <h1 className="text-3xl font-extrabold text-white">{t.h}</h1>
       <p className="mt-2 leading-relaxed text-ink-300">{t.sub}</p>
 
@@ -292,16 +256,59 @@ export default function SignIn() {
   )
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+// A decorative sample of the route risk strip: width is miles, height and colour are the risk level.
+const SAMPLE_STRIP: { w: number; h: number; c: string }[] = [
+  { w: 18, h: 28, c: 'bg-risk-low' },
+  { w: 14, h: 28, c: 'bg-risk-low' },
+  { w: 10, h: 46, c: 'bg-risk-moderate' },
+  { w: 12, h: 64, c: 'bg-risk-high' },
+  { w: 8, h: 88, c: 'bg-risk-severe' },
+  { w: 12, h: 52, c: 'bg-risk-high' },
+  { w: 16, h: 30, c: 'bg-risk-low' },
+  { w: 10, h: 30, c: 'bg-risk-low' },
+]
+
+const PERKS = [
+  ['Three routes, one clear pick', 'Each route is scored mile by mile for wind, rain and snow at the time you will be there.'],
+  ['Weather up to 48 hours ahead', 'Slide the forecast forward and see when the storm clears the road.'],
+  ['Your trips, saved', 'Check a saved trip again before the next departure with one click.'],
+]
+
+function Shell({ children, gated = false }: { children: React.ReactNode; gated?: boolean }) {
   return (
-    <div className="mx-auto flex min-h-[calc(100dvh-3.5rem)] max-w-md flex-col justify-center px-4 py-12 sm:px-0">
-      {children}
-      <p className="mt-10 text-sm text-ink-400">
-        You do not need an account to plan a trip.{' '}
-        <Link to="/plan" className="text-ink-200 underline underline-offset-4 hover:text-white">
-          Plan a trip
-        </Link>
-      </p>
+    <div className="mx-auto grid min-h-[calc(100dvh-3.5rem)] max-w-6xl items-center gap-12 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_28rem] lg:gap-20">
+      <aside className="hidden lg:block" aria-hidden="true">
+        <h2 className="max-w-md text-4xl font-extrabold leading-tight text-white">Know what the road will be like before you roll.</h2>
+        <div className="mt-10 flex h-24 max-w-md items-end gap-0.5 border-b border-ink-500">
+          {SAMPLE_STRIP.map((b, i) => (
+            <span key={i} className={`${b.c} rounded-t-[3px]`} style={{ flexGrow: b.w, height: `${b.h}%` }} />
+          ))}
+        </div>
+        <p className="mt-2 max-w-md text-sm text-ink-400">One route, mile by mile. Taller and warmer means worse weather.</p>
+        <ul className="mt-10 max-w-md space-y-6">
+          {PERKS.map(([h, p]) => (
+            <li key={h}>
+              <p className="font-display text-lg font-bold text-white">{h}</p>
+              <p className="mt-1 leading-relaxed text-ink-300">{p}</p>
+            </li>
+          ))}
+        </ul>
+      </aside>
+
+      <div className="w-full max-w-md justify-self-center lg:justify-self-end">
+        {gated && (
+          <p role="note" className="mb-6 border-l-2 border-sign pl-3 text-sm leading-relaxed text-ink-200">
+            The planner is for signed-in drivers and dispatchers. Sign in or create a free account to open it.
+          </p>
+        )}
+        {children}
+        <p className="mt-10 text-sm text-ink-400">
+          Curious how it works?{' '}
+          <Link to="/methodology" className="text-ink-200 underline underline-offset-4 hover:text-white">
+            See how risk is scored
+          </Link>
+        </p>
+      </div>
     </div>
   )
 }

@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { useState } from 'react'
+import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
@@ -21,17 +22,36 @@ function fakeAuth(over: Partial<AuthApi> = {}): AuthApi {
   }
 }
 
+const SIGNED_IN = { uid: 'u1', email: 'a@b.co', displayName: 'A', photoURL: null, emailVerified: true }
+
+/** Like the real provider: a successful sign-in flips the auth state, which moves the page on. */
+function Harness({ auth }: { auth: AuthApi }) {
+  const [signedIn, setSignedIn] = useState(false)
+  const wrap = (fn: (...a: never[]) => Promise<unknown>) => async (...a: never[]) => {
+    const out = await fn(...a)
+    setSignedIn(true)
+    return out
+  }
+  const api: AuthApi = signedIn
+    ? { ...auth, status: 'signed-in', user: SIGNED_IN }
+    : {
+        ...auth,
+        signInWithGoogle: wrap(auth.signInWithGoogle) as AuthApi['signInWithGoogle'],
+        signInWithEmail: wrap(auth.signInWithEmail) as AuthApi['signInWithEmail'],
+        signUpWithEmail: wrap(auth.signUpWithEmail) as AuthApi['signUpWithEmail'],
+      }
+  return <AuthContext.Provider value={api}>{<Routes>
+    <Route path="/signin" element={<SignIn />} />
+    <Route path="/plan" element={<p>planner page</p>} />
+    <Route path="/trips" element={<p>trips page</p>} />
+  </Routes>}</AuthContext.Provider>
+}
+
 function renderPage(auth: AuthApi, url = '/signin') {
   return render(
-    <AuthContext.Provider value={auth}>
-      <MemoryRouter initialEntries={[url]}>
-        <Routes>
-          <Route path="/signin" element={<SignIn />} />
-          <Route path="/plan" element={<p>planner page</p>} />
-          <Route path="/trips" element={<p>trips page</p>} />
-        </Routes>
-      </MemoryRouter>
-    </AuthContext.Provider>,
+    <MemoryRouter initialEntries={[url]}>
+      <Harness auth={auth} />
+    </MemoryRouter>,
   )
 }
 
@@ -85,32 +105,26 @@ describe('SignIn', () => {
     expect(auth.signUpWithEmail).not.toHaveBeenCalled()
   })
 
-  it('keeps the "check your inbox" step even though sign-up signs the person in', async () => {
+  it('creates the account with the typed details and then moves on to the gate', async () => {
     const auth = fakeAuth()
-    const signUp = vi.fn().mockImplementation(async () => {
-      // Firebase signs the new person in before our code finishes.
-      rerender(fakeAuth({ ...auth, status: 'signed-in', user: { uid: 'u1', email: 'new@example.com', displayName: null, photoURL: null, emailVerified: false } }))
-    })
-    auth.signUpWithEmail = signUp
-    const { rerender: rr } = renderPage(auth)
-    const rerender = (a: AuthApi) =>
-      rr(
-        <AuthContext.Provider value={a}>
-          <MemoryRouter initialEntries={['/signin']}>
-            <Routes>
-              <Route path="/signin" element={<SignIn />} />
-              <Route path="/plan" element={<p>planner page</p>} />
-            </Routes>
-          </MemoryRouter>
-        </AuthContext.Provider>,
-      )
+    renderPage(auth)
     await userEvent.click(screen.getByRole('button', { name: 'Create an account' }))
     await userEvent.type(screen.getByLabelText('Your name'), 'Ana Driver')
     await userEvent.type(screen.getByLabelText('Email'), 'new@example.com')
     await userEvent.type(screen.getByLabelText('Password'), 'longenough1')
     await userEvent.click(screen.getByRole('button', { name: 'Create account' }))
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Check your inbox' })).toBeInTheDocument())
-    expect(screen.queryByText('planner page')).not.toBeInTheDocument()
+    expect(auth.signUpWithEmail).toHaveBeenCalledWith('Ana Driver', 'new@example.com', 'longenough1')
+    expect(await screen.findByText('planner page')).toBeInTheDocument()
+  })
+
+  it('explains why the person was sent here when they came from the planner', () => {
+    renderPage(fakeAuth(), '/signin?next=/plan')
+    expect(screen.getByRole('note')).toHaveTextContent('Sign in or create a free account')
+  })
+
+  it('shows no such notice on a plain visit', () => {
+    renderPage(fakeAuth())
+    expect(screen.queryByRole('note')).not.toBeInTheDocument()
   })
 
   it('sends a reset link and does not reveal whether the account exists', async () => {
@@ -124,8 +138,7 @@ describe('SignIn', () => {
   })
 
   it('moves on when the person is already signed in', async () => {
-    const user = { uid: 'u1', email: 'a@b.co', displayName: 'A', photoURL: null, emailVerified: true }
-    renderPage(fakeAuth({ status: 'signed-in', user }))
+    renderPage(fakeAuth({ status: 'signed-in', user: SIGNED_IN }))
     expect(await screen.findByText('planner page')).toBeInTheDocument()
   })
 

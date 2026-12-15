@@ -33,25 +33,47 @@ class TripLimitReached(Exception):
 
 
 _client: MongoClient | None = None
+_database = None
 _collection = None
+_users = None
 _lock = threading.Lock()
 
+ROLES = ("driver", "dispatcher", "fleet_owner", "other")
 
-def collection():
-    """The saved-trips collection. Connects on first use, not at import."""
-    global _client, _collection
-    if _collection is not None:
-        return _collection
+
+def _db():
+    """The app's database. Connects on first use, not at import."""
+    global _client, _database
+    if _database is not None:
+        return _database
     with _lock:
-        if _collection is None:
+        if _database is None:
             uri = getattr(settings, "MONGODB_URI", "")
             if not uri:
                 raise StoreNotConfigured()
             _client = MongoClient(uri, serverSelectionTimeoutMS=8000, connectTimeoutMS=8000, tz_aware=True)
-            col = _client[getattr(settings, "MONGODB_DB", "safehaul")]["saved_trips"]
-            col.create_index([("uid", 1), ("created_at", DESCENDING)])
-            _collection = col
+            _database = _client[getattr(settings, "MONGODB_DB", "safehaul")]
+    return _database
+
+
+def collection():
+    """The saved-trips collection."""
+    global _collection
+    if _collection is None:
+        col = _db()["saved_trips"]
+        col.create_index([("uid", 1), ("created_at", DESCENDING)])
+        _collection = col
     return _collection
+
+
+def users():
+    """The people who have signed up: one document each, keyed by Firebase uid."""
+    global _users
+    if _users is None:
+        col = _db()["users"]
+        col.create_index("uid", unique=True)
+        _users = col
+    return _users
 
 
 def _same_trip(a: dict, b: dict) -> bool:
@@ -103,3 +125,36 @@ def delete_trip(uid: str, trip_id: str) -> bool:
     except (InvalidId, TypeError):
         return False
     return collection().delete_one({"_id": oid, "uid": uid}).deleted_count == 1
+
+
+def public_profile(doc: dict) -> dict:
+    created = doc.get("created_at")
+    return {
+        "name": doc.get("name", ""),
+        "role": doc.get("role", "other"),
+        "company": doc.get("company", ""),
+        "email": doc.get("email"),
+        "created_at": created.isoformat() if isinstance(created, datetime) else None,
+    }
+
+
+def get_profile(uid: str) -> dict | None:
+    """The saved profile, or None for someone who has not finished signing up yet.
+    Counts as a sign-in, so the last-login time is refreshed."""
+    col = users()
+    doc = col.find_one_and_update({"uid": uid}, {"$set": {"last_login_at": datetime.now(timezone.utc)}})
+    return public_profile(doc) if doc else None
+
+
+def save_profile(uid: str, *, email: str | None, provider: str | None, name: str, role: str, company: str) -> dict:
+    now = datetime.now(timezone.utc)
+    col = users()
+    col.update_one(
+        {"uid": uid},
+        {
+            "$set": {"email": email, "provider": provider, "name": name, "role": role, "company": company, "updated_at": now, "last_login_at": now},
+            "$setOnInsert": {"uid": uid, "created_at": now},
+        },
+        upsert=True,
+    )
+    return public_profile(col.find_one({"uid": uid}))
