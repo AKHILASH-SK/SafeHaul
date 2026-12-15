@@ -25,3 +25,6 @@ Thumbs.db
 
 # Company assessment brief (not ours to publish)
 fs-assessment-spotter.pdf
+
+# Browser test artifacts
+.playwright-mcp/

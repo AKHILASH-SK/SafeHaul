@@ -1,4 +1,4 @@
-"""SafeHaul API settings.
+﻿"""SafeHaul API settings.
 
 Stateless JSON API: no database, no users, no sessions. Everything that differs
 between your laptop and production comes from environment variables
@@ -41,7 +41,7 @@ if not SECRET_KEY:
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,.onrender.com")
 
 # Frontend origins allowed to call the API (comma separated).
-CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://localhost:5190,http://127.0.0.1:5190")
 CORS_ALLOW_METHODS = ["GET", "POST", "OPTIONS"]
 
 INSTALLED_APPS = [
