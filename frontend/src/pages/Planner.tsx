@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ErrorBanner, ServerStatusBanner, SyntheticWeatherBanner, WarningList } from '../components/Banners'
+import { BackupWeatherBanner, ErrorBanner, ServerStatusBanner, SyntheticWeatherBanner, WarningList } from '../components/Banners'
 import CheckpointTable from '../components/CheckpointTable'
 import type { HeatState } from '../components/HeatmapPanel'
 import MapArea from '../components/MapArea'
@@ -114,6 +114,7 @@ const Sidebar = memo(function Sidebar({ analysis, selectedId, onSelect, onSubmit
       {result && (
         <div className="space-y-5">
           <SyntheticWeatherBanner source={result.weather_source} />
+          <BackupWeatherBanner source={result.weather_source} />
           <WarningList warnings={result.warnings} />
           <Recommendation result={result} />
           <div className="space-y-3" role="group" aria-label="Route options">

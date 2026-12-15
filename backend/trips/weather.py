@@ -165,13 +165,22 @@ _lock = threading.Lock()
 
 
 def _key(lat: float, lon: float) -> tuple[float, float]:
+    if source() == "nws":
+        from .weather_nws import cell_key  # lazy: weather_nws imports this module
+
+        return cell_key(lat, lon)
     # Open-Meteo's grid is ~10 km, so 0.05 degrees (~3.5 mi) loses nothing real.
     return (round(round(lat / 0.05) * 0.05, 2), round(round(lon / 0.05) * 0.05, 2))
 
 
 def source() -> str:
-    """Which weather source is active: 'open-meteo' (default) or 'synthetic' (dev/tests only)."""
-    return "synthetic" if os.environ.get("WEATHER_SOURCE") == "synthetic" else "open-meteo"
+    """The active weather source, from WEATHER_SOURCE:
+
+    'open-meteo' (default), 'nws' (US National Weather Service, a backup for when
+    Open-Meteo's free daily limit is used up) or 'synthetic' (dev/tests only).
+    """
+    chosen = os.environ.get("WEATHER_SOURCE", "").strip().lower()
+    return chosen if chosen in ("nws", "synthetic") else "open-meteo"
 
 
 def clear_cache() -> None:
@@ -210,15 +219,20 @@ def fetch_hourly(points: list[tuple[float, float]], start: datetime, end: dateti
     missing = [k for k in keys if k not in found]
 
     if missing:
-        batches = [missing[i : i + BATCH_SIZE] for i in range(0, len(missing), BATCH_SIZE)]
-        with ThreadPoolExecutor(max_workers=min(len(batches), 6)) as pool:
-            results = list(pool.map(lambda b: _fetch_batch(b, win_start, win_end), batches))
+        if source() == "nws":
+            from .weather_nws import fetch_series  # lazy: weather_nws imports this module
+
+            fetched = list(zip(missing, fetch_series(missing, win_start)))
+        else:
+            batches = [missing[i : i + BATCH_SIZE] for i in range(0, len(missing), BATCH_SIZE)]
+            with ThreadPoolExecutor(max_workers=min(len(batches), 6)) as pool:
+                results = list(pool.map(lambda b: _fetch_batch(b, win_start, win_end), batches))
+            fetched = [(k, s) for batch, series in zip(batches, results) for k, s in zip(batch, series)]
         with _lock:
             if len(_cache) + len(missing) > CACHE_MAX:
                 _cache.clear()
-            for batch, series in zip(batches, results):
-                for k, s in zip(batch, series):
-                    found[k] = s
-                    _cache[k] = (t + CACHE_TTL_S, s)
+            for k, s in fetched:
+                found[k] = s
+                _cache[k] = (t + CACHE_TTL_S, s)
 
     return [found[_key(lat, lon)].trimmed(start, end) for lat, lon in points]

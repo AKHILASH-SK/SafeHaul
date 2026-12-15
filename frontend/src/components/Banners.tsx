@@ -62,6 +62,17 @@ export function SyntheticWeatherBanner({ source }: { source: WeatherSource | und
   )
 }
 
+/** Names the backup forecast source, so it is never a surprise where the numbers came from. */
+export function BackupWeatherBanner({ source }: { source: WeatherSource | undefined }) {
+  if (source !== 'nws') return null
+  return (
+    <Banner tone="info">
+      <strong>Backup forecast.</strong> Weather comes from the US National Weather Service, which covers the United
+      States only. It is real forecast data, grouped into areas of about 17 miles.
+    </Banner>
+  )
+}
+
 export function ErrorBanner({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <Banner tone="error">
