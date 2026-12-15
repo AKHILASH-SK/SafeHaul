@@ -49,6 +49,79 @@
   }
 }
 
+/* --- Map markers and popups (created imperatively by mapbox-gl) --- */
+.sh-pin {
+  width: 16px;
+  height: 16px;
+  border-radius: 9999px;
+  border: 3px solid #070b12;
+  box-shadow: 0 0 0 2px #e8edf6;
+}
+.sh-pin-origin {
+  background: #e8edf6;
+}
+.sh-pin-dest {
+  background: #4cc3ff;
+}
+.sh-badge {
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border: 1px solid #2a3b5a;
+  background: #0f1829;
+  color: #cbd5e6;
+  font: 700 12px/1 var(--font-sans);
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.5);
+}
+.sh-badge:hover {
+  border-color: #4cc3ff;
+}
+.sh-badge-active {
+  background: #1fa8f0;
+  border-color: #1fa8f0;
+  color: #070b12;
+}
+.sh-popup-box .mapboxgl-popup-content {
+  background: #0f1829;
+  color: #e8edf6;
+  border: 1px solid #2a3b5a;
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.55);
+  font-family: var(--font-sans);
+}
+.sh-popup-box .mapboxgl-popup-tip {
+  border-top-color: #0f1829;
+  border-bottom-color: #0f1829;
+}
+.sh-popup-box .mapboxgl-popup-close-button {
+  color: #a3b2cb;
+  font-size: 18px;
+  padding: 2px 8px;
+}
+.sh-popup-title {
+  font-weight: 700;
+  font-size: 13px;
+}
+.sh-popup-risk {
+  margin: 4px 0;
+  font-weight: 600;
+  font-size: 13px;
+  color: #4cc3ff;
+}
+.sh-popup-row {
+  font-size: 12px;
+  color: #cbd5e6;
+  margin-top: 2px;
+}
+.sh-popup-reason {
+  font-size: 12px;
+  color: #f59e42;
+  margin-top: 4px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

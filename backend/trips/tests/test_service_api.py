@@ -59,7 +59,7 @@ class AnalyzeTripTests(SimpleTestCase):
         self.assertEqual(light["routes"][0]["summary"]["worst"]["label"], "Severe")
         self.assertEqual(heavy["routes"][0]["summary"]["worst"]["label"], "No Travel")
         self.assertIsNone(heavy["recommended_route_id"])
-        self.assertTrue(any("No Travel" in w for w in heavy["warnings"]))
+        self.assertTrue(heavy["routes"][0]["blocked"])
 
     def test_fewer_than_three_routes_is_explained(self):
         out = self.run_trip([route(0), route(1)], winds=[5, 5])

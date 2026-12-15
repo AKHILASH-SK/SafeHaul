@@ -76,10 +76,9 @@ def analyze_trip(
         )
     if any(a.beyond_forecast for a in analyzed):
         warnings.append("Part of this trip is beyond the available forecast; the last forecast hour was used there.")
-    if best is None:
-        warnings.append("Every route has at least one No Travel section. Do not dispatch on these routes.")
 
     return {
+        "weather_source": weather.source(),
         "departure": depart_at.isoformat(),
         "load_lb": load_lb,
         "interval_mi": interval_mi,

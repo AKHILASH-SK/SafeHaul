@@ -9,6 +9,7 @@ ones already chosen and not absurdly longer than the fastest.
 from __future__ import annotations
 
 import logging
+import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 
@@ -21,6 +22,7 @@ log = logging.getLogger(__name__)
 DIRECTIONS_URL = "https://api.mapbox.com/directions/v5/mapbox/driving/{coords}"
 METERS_PER_MILE = 1609.344
 TIMEOUT_S = 20
+RETRY_DELAY_S = 0.6
 
 MAX_ROUTES = 3
 MAX_SLOWDOWN = 1.6  # drop routes more than 60% slower than the fastest
@@ -42,6 +44,25 @@ class Route:
     source: str  # how we found it (for debugging / docs)
 
 
+def _get_with_retry(url: str, params: dict) -> requests.Response:
+    """GET with one quick retry for network blips and 5xx answers.
+
+    Failure details are logged (never the URL: it carries the access token) and
+    the caller gets a short, friendly error instead of library internals.
+    """
+    for attempt in range(2):
+        try:
+            resp = requests.get(url, params=params, timeout=TIMEOUT_S)
+            if resp.status_code < 500:
+                return resp
+            log.warning("routing service answered HTTP %s (attempt %d)", resp.status_code, attempt + 1)
+        except requests.RequestException as exc:
+            log.warning("routing request failed (attempt %d): %s", attempt + 1, type(exc).__name__)
+        if attempt == 0:
+            time.sleep(RETRY_DELAY_S)
+    raise RoutingError("could not reach the routing service; please try again in a moment")
+
+
 def _directions(waypoints: list[Coord], token: str, alternatives: bool, source: str) -> list[Route]:
     coords = ";".join(f"{lon:.5f},{lat:.5f}" for lon, lat in waypoints)
     params = {
@@ -51,10 +72,7 @@ def _directions(waypoints: list[Coord], token: str, alternatives: bool, source: 
         "steps": "false",
         "access_token": token,
     }
-    try:
-        resp = requests.get(DIRECTIONS_URL.format(coords=coords), params=params, timeout=TIMEOUT_S)
-    except requests.RequestException as exc:
-        raise RoutingError(f"could not reach the routing service: {exc}") from exc
+    resp = _get_with_retry(DIRECTIONS_URL.format(coords=coords), params)
 
     if resp.status_code == 401:
         raise RoutingError("routing service rejected our access token")

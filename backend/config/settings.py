@@ -1,4 +1,4 @@
-﻿"""SafeHaul API settings.
+"""SafeHaul API settings.
 
 Stateless JSON API: no database, no users, no sessions. Everything that differs
 between your laptop and production comes from environment variables
