@@ -1,0 +1,27 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+staticfiles/
+db.sqlite3
+
+# Node
+node_modules/
+dist/
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Claude Code local files
+.claude/
+
+# Company assessment brief (not ours to publish)
+fs-assessment-spotter.pdf
