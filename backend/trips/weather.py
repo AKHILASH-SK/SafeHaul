@@ -105,6 +105,14 @@ def _fmt_hour(dt: datetime) -> str:
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:00")
 
 
+def _retry_after_s(resp) -> float:
+    """Seconds the server asked us to wait (0 if absent or unparsable)."""
+    try:
+        return float(resp.headers.get("Retry-After", 0))
+    except (TypeError, ValueError, AttributeError):
+        return 0.0
+
+
 def _fetch_batch(points: list[tuple[float, float]], start: datetime, end: datetime) -> list[HourlySeries]:
     params = {
         "latitude": ",".join(f"{lat:.4f}" for lat, _ in points),
@@ -120,6 +128,11 @@ def _fetch_batch(points: list[tuple[float, float]], start: datetime, end: dateti
     for attempt in range(2):
         try:
             resp = requests.get(API_URL, params=params, timeout=TIMEOUT_S)
+            if resp.status_code == 429 and _retry_after_s(resp) > 600:
+                raise WeatherError(
+                    "the free weather forecast service has reached its daily limit; "
+                    "please try again later"
+                )
             if resp.status_code == 429 or resp.status_code >= 500:
                 raise WeatherError(f"weather service busy (HTTP {resp.status_code}); please try again in a minute")
             if resp.status_code >= 400:
