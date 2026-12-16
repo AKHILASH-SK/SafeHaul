@@ -59,7 +59,7 @@ export default function Methodology() {
                 </th>
                 {RISK.map((r) => (
                   <th key={r.level} scope="col" className="px-4 py-3 font-medium">
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-ink-100">
+                    <span className="inline-flex items-center gap-1.5" style={{ color: r.color }}>
                       <RiskIcon level={r.level} size={12} />
                       {r.label}
                     </span>
@@ -121,7 +121,7 @@ export default function Methodology() {
                 <th scope="row" className="px-4 py-3 font-medium text-ink-50">Wind</th>
                 <td className="px-4 py-3 text-ink-200">38 mph</td>
                 <td className="px-4 py-3">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-ink-50">
+                  <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: RISK[2].color }}>
                     <RiskIcon level={2} size={13} /> High
                   </span>
                 </td>
@@ -130,7 +130,7 @@ export default function Methodology() {
                 <th scope="row" className="px-4 py-3 font-medium text-ink-50">Load rule</th>
                 <td className="px-4 py-3 text-ink-200">44,000 lb is over 40,000 lb</td>
                 <td className="px-4 py-3">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-ink-50">
+                  <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: RISK[3].color }}>
                     <RiskIcon level={3} size={13} /> Wind raised to Severe
                   </span>
                 </td>
@@ -139,7 +139,7 @@ export default function Methodology() {
                 <th scope="row" className="px-4 py-3 font-medium text-ink-50">Rain</th>
                 <td className="px-4 py-3 text-ink-200">0.12 in/hr</td>
                 <td className="px-4 py-3">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-ink-50">
+                  <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: RISK[1].color }}>
                     <RiskIcon level={1} size={13} /> Moderate
                   </span>
                 </td>
@@ -148,7 +148,7 @@ export default function Methodology() {
                 <th scope="row" className="px-4 py-3 font-medium text-ink-50">Snow</th>
                 <td className="px-4 py-3 text-ink-200">0 in/hr</td>
                 <td className="px-4 py-3">
-                  <span className="inline-flex items-center gap-1.5 font-semibold text-ink-50">
+                  <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: RISK[0].color }}>
                     <RiskIcon level={0} size={13} /> Low
                   </span>
                 </td>
@@ -157,7 +157,7 @@ export default function Methodology() {
                 <th scope="row" className="px-4 py-3 font-display text-base font-bold text-ink-50">Checkpoint</th>
                 <td className="px-4 py-3 text-ink-200">The worst of the three</td>
                 <td className="px-4 py-3">
-                  <span className="inline-flex items-center gap-1.5 font-bold text-ink-50">
+                  <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: RISK[3].color }}>
                     <RiskIcon level={3} size={14} /> Severe
                   </span>
                 </td>

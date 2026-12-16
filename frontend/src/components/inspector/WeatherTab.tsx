@@ -1,6 +1,6 @@
 import { peaks, type Peak } from '../../lib/analysis'
 import { formatDateTime } from '../../lib/format'
-import { LIMITS } from '../../lib/risk'
+import { LIMITS, riskMeta } from '../../lib/risk'
 import type { RouteResult } from '../../lib/types'
 import { formatMarker, formatRate, formatSpeed, markerWord, toRate, toSpeed, type UnitSystem } from '../../units/units'
 import { RiskBadge } from '../RiskBadge'
@@ -16,18 +16,18 @@ function PeakCard({ title, value, peak, units, none, onFocus }: { title: string;
   const calm = peak.value <= 0
   return (
     <div className="rounded-xl border border-ink-700 bg-ink-900 p-3.5">
-      <p className="text-sm text-ink-300">{title}</p>
+      <p className="text-xs text-ink-400">{title}</p>
       {calm ? (
         <p className="mt-1.5 text-sm text-ink-300">{none}</p>
       ) : (
         <>
-          <p className="mt-1 whitespace-nowrap font-display text-2xl font-extrabold leading-none text-ink-50" >
-            {value.split(' ')[0]} <span className="font-sans text-sm font-semibold text-ink-300">{value.split(' ').slice(1).join(' ')}</span>
+          <p className="mt-1 font-display text-2xl font-extrabold leading-none text-ink-50" style={{ color: peak.level >= 2 ? riskMeta(peak.level).color : undefined }}>
+            {value}
           </p>
           <div className="mt-2">
             <RiskBadge level={peak.level} />
           </div>
-          <p className="mt-2 text-xs leading-snug text-ink-300">
+          <p className="mt-2 text-xs leading-snug text-ink-400">
             {markerWord(units)} {formatMarker(peak.mile, units)}, around {formatDateTime(peak.eta)}
           </p>
           <button type="button" onClick={() => onFocus(peak.index)} className="mt-1.5 text-sm font-semibold text-brand-400 hover:text-ink-50">
@@ -67,8 +67,7 @@ export default function WeatherTab({ route, units, onFocus }: Props) {
           value={(c) => c.weather.wind_mph}
           levelLabel={(c) => c.risk.wind}
           limits={LIMITS.wind}
-          format={(v) => String(Math.round(toSpeed(v, units)))}
-          unit={units === 'metric' ? 'km/h' : 'mph'}
+          show={(v) => `${Math.round(toSpeed(v, units))} ${units === 'metric' ? 'km/h' : 'mph'}`}
           units={units}
           distanceMiles={route.distance_mi}
           onFocus={onFocus}
@@ -80,8 +79,7 @@ export default function WeatherTab({ route, units, onFocus }: Props) {
           value={(c) => c.weather.rain_in_hr}
           levelLabel={(c) => c.risk.rain}
           limits={LIMITS.rain}
-          format={(v) => toRate(v, units).toFixed(units === 'metric' ? 1 : 2)}
-          unit={units === 'metric' ? 'mm/hr' : 'in/hr'}
+          show={(v) => `${toRate(v, units).toFixed(units === 'metric' ? 1 : 2)} ${units === 'metric' ? 'mm/hr' : 'in/hr'}`}
           units={units}
           distanceMiles={route.distance_mi}
           onFocus={onFocus}
@@ -93,8 +91,7 @@ export default function WeatherTab({ route, units, onFocus }: Props) {
           value={(c) => c.weather.snow_in_hr}
           levelLabel={(c) => c.risk.snow}
           limits={LIMITS.snow}
-          format={(v) => toRate(v, units).toFixed(units === 'metric' ? 1 : 2)}
-          unit={units === 'metric' ? 'mm/hr' : 'in/hr'}
+          show={(v) => `${toRate(v, units).toFixed(units === 'metric' ? 1 : 2)} ${units === 'metric' ? 'mm/hr' : 'in/hr'}`}
           units={units}
           distanceMiles={route.distance_mi}
           onFocus={onFocus}
@@ -103,9 +100,8 @@ export default function WeatherTab({ route, units, onFocus }: Props) {
       </div>
 
       <p className="text-xs leading-relaxed text-ink-400">
-        Each bar is one weather stop, as wide as the road it stands for, coloured by the risk level of that one condition. The dashed lines
-        show where each higher level begins. Point at a bar for its time and value, or select it to see the stop on the map. Every figure is
-        also in the Stops tab.
+        Each bar is one weather stop, as wide as the road it stands for. Its colour is the risk level of that one condition. Dotted lines
+        mark where the next level begins. Select a bar to see the stop on the map.
       </p>
     </div>
   )

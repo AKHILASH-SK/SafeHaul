@@ -15,7 +15,5 @@ export default defineConfig({
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/test-setup.ts',
-    // Cold jsdom start-up can be slow on a busy machine; the default 5 s made first tests flaky.
-    testTimeout: 20_000,
   },
 })
