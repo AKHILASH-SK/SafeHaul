@@ -1,6 +1,10 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import DrivePanel from './DrivePanel'
+import MapControls from './MapControls'
 import HeatmapPanel, { type HeatState } from './HeatmapPanel'
 import MapView, { type FocusRequest } from './MapView'
+import { etaAt, forecastFrame, type Speed } from '../lib/drive'
+import { loadStyle, saveStyle, type StyleId } from '../lib/mapStyles'
 import type { Place, RouteResult } from '../lib/types'
 import { levelHeight } from '../lib/profile'
 import { RISK } from '../lib/risk'
@@ -30,6 +34,86 @@ export default function MapArea({ routes, selectedId, onSelect, origin, destinat
   const [playing, setPlaying] = useState(false)
   const [visible, setVisible] = useState(true)
 
+  const root = useRef<HTMLDivElement>(null)
+  const [styleId, setStyleId] = useState<StyleId>(loadStyle)
+  const [terrain, setTerrain] = useState(false)
+  const [radar, setRadar] = useState(false)
+  const [fullscreen, setFullscreen] = useState(false)
+
+  const [driveOn, setDriveOn] = useState(false)
+  const [fraction, setFraction] = useState(0)
+  const [drivePlaying, setDrivePlaying] = useState(false)
+  const [speed, setSpeed] = useState<Speed>(2)
+  const [follow, setFollow] = useState(true)
+  // While driving, the heatmap shows the hour the truck reaches each place, until the person drags its slider.
+  const [syncHeat, setSyncHeat] = useState(true)
+
+  const selected = routes.find((r) => r.id === selectedId) ?? null
+  const canDrive = selected !== null && departure !== undefined
+
+  // Choosing another route, or a new trip, ends the drive.
+  const [driveFor, setDriveFor] = useState(selected)
+  if (driveFor !== selected) {
+    setDriveFor(selected)
+    setDriveOn(false)
+    setDrivePlaying(false)
+    setFraction(0)
+  }
+
+  // About 40 seconds for the whole trip at 1x, whatever its length.
+  const raf = useRef(0)
+  useEffect(() => {
+    if (!drivePlaying) return
+    let last = performance.now()
+    const tick = (now: number) => {
+      const dt = Math.min(now - last, 100)
+      last = now
+      setFraction((f) => {
+        const next = f + (dt / 40_000) * speed
+        if (next >= 1) {
+          setDrivePlaying(false)
+          return 1
+        }
+        return next
+      })
+      raf.current = requestAnimationFrame(tick)
+    }
+    raf.current = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf.current)
+  }, [drivePlaying, speed])
+
+  // The forecast on the map follows the truck: show the hour it will reach each place.
+  const heatFrames = heat?.kind === 'ready' ? heat.data.frames : 0
+  const shownFrame =
+    driveOn && syncHeat && selected && departure && heatFrames > 0
+      ? forecastFrame(departure, etaAt(departure, selected.duration_s, fraction), heatFrames)
+      : frame
+
+  useEffect(() => {
+    const onChange = () => setFullscreen(document.fullscreenElement === root.current)
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [])
+
+  const toggleFullscreen = useCallback(() => {
+    if (document.fullscreenElement) void document.exitFullscreen()
+    else void root.current?.requestFullscreen?.()
+  }, [])
+
+  const toggleDrive = () => {
+    if (driveOn) {
+      setDriveOn(false)
+      setDrivePlaying(false)
+    } else {
+      setFraction(0)
+      setFollow(true)
+      setSyncHeat(true)
+      setDriveOn(true)
+      setDrivePlaying(true)
+      setPlaying(false)
+    }
+  }
+
   // A new trip brings a new forecast: start again from "now".
   const heatData = heat?.kind === 'ready' ? heat.data : null
   const [shownData, setShownData] = useState(heatData)
@@ -40,7 +124,7 @@ export default function MapArea({ routes, selectedId, onSelect, origin, destinat
   }
 
   return (
-    <div className="relative h-full w-full">
+    <div ref={root} className="relative h-full w-full">
       <MapView
         routes={routes}
         selectedId={selectedId}
@@ -48,9 +132,30 @@ export default function MapArea({ routes, selectedId, onSelect, origin, destinat
         origin={origin}
         destination={destination}
         heatPoints={heat?.kind === 'ready' ? heat.data.points : null}
-        heatFrame={frame}
+        heatFrame={shownFrame}
         heatVisible={visible}
         focus={focus}
+        styleId={styleId}
+        terrain={terrain}
+        radar={radar}
+        drive={driveOn ? { fraction, follow } : null}
+        onFollowBreak={() => setFollow(false)}
+      />
+      <MapControls
+        styleId={styleId}
+        onStyle={(id) => {
+          setStyleId(id)
+          saveStyle(id)
+        }}
+        terrain={terrain}
+        onTerrain={setTerrain}
+        radar={radar}
+        onRadar={setRadar}
+        fullscreen={fullscreen}
+        onFullscreen={toggleFullscreen}
+        canDrive={canDrive}
+        driving={driveOn}
+        onDrive={toggleDrive}
       />
       {idle && (
         <div className="pointer-events-none absolute inset-x-3 bottom-8 z-10 flex justify-center">
@@ -82,21 +187,45 @@ export default function MapArea({ routes, selectedId, onSelect, origin, destinat
           </div>
         </div>
       )}
-      {heat && (
-        <div className="pointer-events-none absolute inset-x-3 bottom-6 z-10 flex justify-center lg:justify-start">
-          <div className="pointer-events-auto w-full max-w-md">
-            <HeatmapPanel
-              state={heat}
-              frame={frame}
-              onFrame={setFrame}
-              playing={playing}
-              onPlaying={setPlaying}
-              visible={visible}
-              onVisible={setVisible}
-              onRetry={onRetryHeat}
-              departure={departure}
-            />
-          </div>
+      {(heat || (driveOn && selected && departure)) && (
+        <div className="pointer-events-none absolute inset-x-3 bottom-6 z-10 flex flex-col items-center gap-2 lg:items-start">
+          {driveOn && selected && departure && (
+            <div className="pointer-events-auto w-full max-w-md">
+              <DrivePanel
+                route={selected}
+                departure={departure}
+                fraction={fraction}
+                onFraction={setFraction}
+                playing={drivePlaying}
+                onPlaying={setDrivePlaying}
+                speed={speed}
+                onSpeed={setSpeed}
+                follow={follow}
+                onFollow={setFollow}
+                onClose={toggleDrive}
+              />
+            </div>
+          )}
+          {heat && (
+            // On a phone the map is short, so the drive panel gets the space while the truck is moving.
+            <div className={`pointer-events-auto w-full max-w-md ${driveOn ? 'max-lg:hidden' : ''}`}>
+              <HeatmapPanel
+                state={heat}
+                frame={shownFrame}
+                onFrame={(f) => {
+                  setSyncHeat(false)
+                  setFrame(f)
+                }}
+                playing={playing}
+                onPlaying={setPlaying}
+                visible={visible}
+                onVisible={setVisible}
+                onRetry={onRetryHeat}
+                departure={departure}
+                compact={driveOn}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -1,8 +1,10 @@
 import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import { useEffect, useRef, useState } from 'react'
+import { pointAlong } from '../lib/drive'
 import { formatDateTime, formatMile } from '../lib/format'
 import { boundsOf, buildRouteGradient, heatFeatures } from '../lib/mapGeo'
+import { styleById, type StyleId } from '../lib/mapStyles'
 import { RISK, riskMeta } from '../lib/risk'
 import type { Checkpoint, HeatmapResponse, Place, RouteResult } from '../lib/types'
 
@@ -25,7 +27,23 @@ interface Props {
   heatFrame: number
   heatVisible: boolean
   focus: FocusRequest | null
+  styleId: StyleId
+  /** Show the land in 3D (hills and mountains), tilted. */
+  terrain: boolean
+  /** Show where it is raining right now (US National Weather Service radar). */
+  radar: boolean
+  /** Truck position along the selected route (0 to 1) while "drive the route" is on. */
+  drive: { fraction: number; follow: boolean } | null
+  /** The person dragged the map, so the camera should stop following the truck. */
+  onFollowBreak: () => void
 }
+
+// Elevation for 3D terrain: the free public "terrarium" tiles, which need no key.
+const TERRAIN_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
+
+// Current radar picture from NOAA's open map service (US only, no key needed).
+const RADAR_TILES =
+  'https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows?service=WMS&version=1.3.0&request=GetMap&layers=conus_bref_qcd&styles=&format=image/png&transparent=true&crs=EPSG:3857&bbox={bbox-epsg-3857}&width=256&height=256'
 
 const EMPTY = { type: 'FeatureCollection', features: [] } as const
 const riskColorExpr = ['match', ['get', 'level'], ...RISK.flatMap((r) => [r.level, r.color]), '#888'] as never
@@ -64,17 +82,23 @@ function dot(className: string, label: string): HTMLElement {
   return el
 }
 
-export default function MapView({ routes, selectedId, onSelect, origin, destination, heatPoints, heatFrame, heatVisible, focus }: Props) {
+export default function MapView({ routes, selectedId, onSelect, origin, destination, heatPoints, heatFrame, heatVisible, focus, styleId, terrain, radar, drive, onFollowBreak }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<mapboxgl.Map | null>(null)
   const markersRef = useRef<mapboxgl.Marker[]>([])
   const popupRef = useRef<mapboxgl.Popup | null>(null)
-  const [ready, setReady] = useState(false)
+  const truckRef = useRef<mapboxgl.Marker | null>(null)
+  const bearingRef = useRef(0)
+  const appliedStyle = useRef(styleId)
+  // Counts how many times the map's style has finished loading. Changing the style removes every
+  // source and layer, so each load re-adds them and the effects below then fill them in again.
+  const [epoch, setEpoch] = useState(0)
+  const ready = epoch > 0
 
   // Always-current values for map event handlers (which are registered once).
-  const latest = useRef({ routes, selectedId, onSelect })
+  const latest = useRef({ routes, selectedId, onSelect, onFollowBreak })
   useEffect(() => {
-    latest.current = { routes, selectedId, onSelect }
+    latest.current = { routes, selectedId, onSelect, onFollowBreak }
   })
 
   function showPopup(cp: Checkpoint, routeLabel: string) {
@@ -93,7 +117,7 @@ export default function MapView({ routes, selectedId, onSelect, origin, destinat
     mapboxgl.accessToken = TOKEN
     const map = new mapboxgl.Map({
       container: containerRef.current,
-      style: 'mapbox://styles/mapbox/dark-v11',
+      style: styleById(styleId).style,
       projection: 'mercator', // a flat map reads better for routes than the default globe
       center: [-96, 38.5],
       zoom: 3.3,
@@ -101,14 +125,22 @@ export default function MapView({ routes, selectedId, onSelect, origin, destinat
       attributionControl: true,
     })
     mapRef.current = map
-    map.addControl(new mapboxgl.NavigationControl({ showCompass: false }), 'top-right')
+    map.addControl(new mapboxgl.NavigationControl({ showCompass: true }), 'top-right')
+    map.addControl(new mapboxgl.ScaleControl({ unit: 'imperial' }), 'bottom-right')
 
-    map.on('load', () => {
+    map.on('style.load', () => {
+      map.addSource('terrain-dem', { type: 'raster-dem', tiles: [TERRAIN_TILES], encoding: 'terrarium', tileSize: 256, maxzoom: 14, attribution: 'Elevation: Mapzen, USGS, NASA' })
+      map.addSource('radar', { type: 'raster', tiles: [RADAR_TILES], tileSize: 256, attribution: 'Radar: NOAA / National Weather Service' })
       map.addSource('heat', { type: 'geojson', data: EMPTY })
       map.addSource('routes-other', { type: 'geojson', data: EMPTY })
       map.addSource('route-selected', { type: 'geojson', data: EMPTY, lineMetrics: true })
       map.addSource('checkpoints', { type: 'geojson', data: EMPTY })
 
+      map.addLayer({
+        id: 'radar-layer', type: 'raster', source: 'radar',
+        layout: { visibility: 'none' },
+        paint: { 'raster-opacity': 0.72, 'raster-fade-duration': 0 },
+      })
       map.addLayer({
         id: 'heat-layer',
         type: 'heatmap',
@@ -160,31 +192,36 @@ export default function MapView({ routes, selectedId, onSelect, origin, destinat
         },
       })
 
-      map.on('click', 'routes-other-line', (e) => {
-        const id = featureProps(e.features?.[0])?.id as string | undefined
-        if (id) latest.current.onSelect(id)
-      })
-      map.on('click', 'checkpoints-circle', (e) => {
-        const idx = featureProps(e.features?.[0])?.index as number | undefined
-        const { routes: rs, selectedId: sel } = latest.current
-        const route = rs.find((r) => r.id === sel)
-        const cp = route?.checkpoints.find((c) => c.index === idx)
-        if (route && cp) showPopup(cp, route.label)
-      })
-      for (const layer of ['routes-other-line', 'checkpoints-circle']) {
-        map.on('mouseenter', layer, () => (map.getCanvas().style.cursor = 'pointer'))
-        map.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''))
-      }
-      setReady(true)
+      setEpoch((e) => e + 1)
     })
+
+    map.on('click', 'routes-other-line', (e) => {
+      const id = featureProps(e.features?.[0])?.id as string | undefined
+      if (id) latest.current.onSelect(id)
+    })
+    map.on('click', 'checkpoints-circle', (e) => {
+      const idx = featureProps(e.features?.[0])?.index as number | undefined
+      const { routes: rs, selectedId: sel } = latest.current
+      const route = rs.find((r) => r.id === sel)
+      const cp = route?.checkpoints.find((c) => c.index === idx)
+      if (route && cp) showPopup(cp, route.label)
+    })
+    for (const layer of ['routes-other-line', 'checkpoints-circle']) {
+      map.on('mouseenter', layer, () => (map.getCanvas().style.cursor = 'pointer'))
+      map.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''))
+    }
+
+    map.on('dragstart', () => latest.current.onFollowBreak())
 
     return () => {
       popupRef.current?.remove()
       markersRef.current.forEach((m) => m.remove())
       markersRef.current = []
+      truckRef.current?.remove()
+      truckRef.current = null
       map.remove()
       mapRef.current = null
-      setReady(false)
+      setEpoch(0)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- created once; handlers read `latest`
   }, [])
@@ -216,7 +253,7 @@ export default function MapView({ routes, selectedId, onSelect, origin, destinat
       map.setPaintProperty('route-selected-line', 'line-gradient', buildRouteGradient(selected.checkpoints, selected.distance_mi) as never)
     }
     popupRef.current?.remove()
-  }, [routes, selectedId, ready])
+  }, [routes, selectedId, epoch, ready])
 
   // --- fit the view when a new set of routes arrives ----------------------
   useEffect(() => {
@@ -260,7 +297,93 @@ export default function MapView({ routes, selectedId, onSelect, origin, destinat
     map.setLayoutProperty('heat-layer', 'visibility', heatVisible && heatPoints ? 'visible' : 'none')
     const src = map.getSource('heat') as mapboxgl.GeoJSONSource
     src.setData(heatPoints && heatVisible ? { type: 'FeatureCollection', features: heatFeatures(heatPoints, heatFrame) } : EMPTY)
-  }, [heatPoints, heatFrame, heatVisible, ready])
+  }, [heatPoints, heatFrame, heatVisible, epoch, ready])
+
+  // --- base map style (satellite, streets, ...) -----------------------------
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || appliedStyle.current === styleId) return
+    appliedStyle.current = styleId
+    map.setStyle(styleById(styleId).style) // 'style.load' then re-adds our sources and layers
+  }, [styleId])
+
+  // --- live radar ---------------------------------------------------------
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready || !map.getLayer('radar-layer')) return
+    map.setLayoutProperty('radar-layer', 'visibility', radar ? 'visible' : 'none')
+  }, [radar, epoch, ready])
+
+  // --- 3D terrain -----------------------------------------------------------
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready || !map.getSource('terrain-dem')) return
+    if (terrain) {
+      map.setTerrain({ source: 'terrain-dem', exaggeration: 1.5 })
+      if (!map.getLayer('sky')) {
+        map.addLayer({ id: 'sky', type: 'sky', paint: { 'sky-type': 'atmosphere', 'sky-atmosphere-sun': [0, 0], 'sky-atmosphere-sun-intensity': 8 } })
+      }
+    } else {
+      map.setTerrain(null)
+      if (map.getLayer('sky')) map.removeLayer('sky')
+    }
+  }, [terrain, epoch, ready])
+
+  // Tilt the camera when 3D is switched on or off (not on every style reload).
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready) return
+    map.easeTo({ pitch: terrain ? 58 : 0, duration: 800 })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the switch changes
+  }, [terrain])
+
+  // --- the truck for "drive the route" -----------------------------------
+  const driving = drive !== null
+  const fraction = drive?.fraction ?? 0
+  const follow = drive?.follow ?? false
+  const selected = routes.find((r) => r.id === selectedId) ?? null
+
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready) return
+    const here = driving && selected ? pointAlong(selected.geometry, fraction) : null
+    if (!here) {
+      truckRef.current?.remove()
+      truckRef.current = null
+      return
+    }
+    if (!truckRef.current) {
+      const el = document.createElement('div')
+      el.className = 'sh-truck'
+      el.innerHTML =
+        '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 2.5 19.5 20 12 16.2 4.5 20Z" fill="#f4f2ec" stroke="#0c0d0f" stroke-width="1.6" stroke-linejoin="round"/></svg>'
+      el.setAttribute('title', 'Your truck')
+      truckRef.current = new mapboxgl.Marker({ element: el, rotationAlignment: 'map', pitchAlignment: 'map' }).setLngLat([here.lon, here.lat]).addTo(map)
+    }
+    truckRef.current.setLngLat([here.lon, here.lat]).setRotation(here.bearing)
+    if (follow) {
+      // Turn toward the direction of travel a little at a time so corners do not snap the view.
+      let delta = ((here.bearing - bearingRef.current + 540) % 360) - 180
+      delta = Math.max(-12, Math.min(12, delta * 0.12))
+      bearingRef.current = (bearingRef.current + delta + 360) % 360
+      map.jumpTo({ center: [here.lon, here.lat], bearing: bearingRef.current })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `selected` follows selectedId and routes
+  }, [driving, fraction, follow, selectedId, routes, ready])
+
+  // Closer, tilted view when following starts; back to the whole route when it stops.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready || !driving) return
+    if (follow) {
+      const here = selected ? pointAlong(selected.geometry, fraction) : null
+      bearingRef.current = here?.bearing ?? 0
+      map.flyTo({ center: here ? [here.lon, here.lat] : map.getCenter(), zoom: 9.5, pitch: 55, bearing: bearingRef.current, duration: 1200 })
+    } else {
+      map.easeTo({ pitch: terrain ? 58 : 0, bearing: 0, duration: 800 })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when following starts or stops
+  }, [follow])
 
   // --- jump to a checkpoint from the table ---------------------------------
   useEffect(() => {

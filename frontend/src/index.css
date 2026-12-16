@@ -276,3 +276,15 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* The truck marker while driving the route. */
+.sh-truck {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 9999px;
+  background: var(--color-ink-950);
+  border: 2px solid var(--color-sign);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--color-sign) 22%, transparent), 0 4px 14px rgb(0 0 0 / 0.6);
+}

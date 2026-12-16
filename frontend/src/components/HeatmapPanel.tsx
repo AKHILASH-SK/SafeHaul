@@ -18,12 +18,14 @@ interface Props {
   onRetry: () => void
   /** ISO departure time: frame 0 is the hour you leave, so labels count from here. */
   departure?: string
+  /** Leaves out the legend, e.g. while another panel shares the space. */
+  compact?: boolean
 }
 
 const FRAME_MS = 350
 
 /** Weather heatmap controls: show/hide, 0-48 h slider, play/pause and a legend. */
-export default function HeatmapPanel({ state, frame, onFrame, playing, onPlaying, visible, onVisible, onRetry, departure }: Props) {
+export default function HeatmapPanel({ state, frame, onFrame, playing, onPlaying, visible, onVisible, onRetry, departure, compact = false }: Props) {
   const frames = state.kind === 'ready' ? state.data.frames : 0
   const last = Math.max(frames - 1, 0)
 
@@ -122,6 +124,7 @@ export default function HeatmapPanel({ state, frame, onFrame, playing, onPlaying
         </>
       )}
 
+      {!compact && (
       <ul className="mt-3 hidden flex-wrap items-center gap-x-3.5 gap-y-1 border-t border-ink-700 pt-3 text-xs text-ink-300 sm:flex" aria-label="Risk legend">
         {RISK.map((r) => (
           <li key={r.level} className="inline-flex items-center gap-1.5">
@@ -130,6 +133,7 @@ export default function HeatmapPanel({ state, frame, onFrame, playing, onPlaying
           </li>
         ))}
       </ul>
+      )}
     </div>
   )
 }
