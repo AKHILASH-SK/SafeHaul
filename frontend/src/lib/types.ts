@@ -67,7 +67,7 @@ export interface RouteResult {
   checkpoints: Checkpoint[]
 }
 
-export type WeatherSource = 'open-meteo' | 'nws' | 'synthetic'
+export type WeatherSource = 'open-meteo' | 'metno' | 'nws' | 'synthetic'
 
 export interface AnalyzeResponse {
   weather_source: WeatherSource

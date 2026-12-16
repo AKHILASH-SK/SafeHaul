@@ -1,7 +1,9 @@
-import { formatDateTime, formatDuration, formatMiles } from '../lib/format'
+import { formatDateTime, formatDuration } from '../lib/format'
 import { profileSegments } from '../lib/profile'
 import { riskMeta } from '../lib/risk'
 import type { RouteResult } from '../lib/types'
+import { useUnits } from '../units/useUnits'
+import { formatDistance, type UnitSystem } from '../units/units'
 import { RiskBadge, RiskIcon } from './RiskBadge'
 import RiskProfile from './RiskProfile'
 
@@ -12,25 +14,26 @@ interface Props {
 }
 
 /** The few miles that matter, in words: "42 mi Severe, 18 mi High". */
-function troubleSummary(route: RouteResult): { text: string; level: number } {
+function troubleSummary(route: RouteResult, units: UnitSystem): { text: string; level: number } {
   const s = route.summary
   const parts: string[] = []
-  if (s.no_travel_miles > 0) parts.push(`${Math.round(s.no_travel_miles)} mi No Travel`)
-  if (s.severe_miles > 0) parts.push(`${Math.round(s.severe_miles)} mi Severe`)
-  if (s.high_miles > 0) parts.push(`${Math.round(s.high_miles)} mi High`)
+  if (s.no_travel_miles > 0) parts.push(`${formatDistance(s.no_travel_miles, units)} No Travel`)
+  if (s.severe_miles > 0) parts.push(`${formatDistance(s.severe_miles, units)} Severe`)
+  if (s.high_miles > 0) parts.push(`${formatDistance(s.high_miles, units)} High`)
   if (parts.length === 0) return { text: 'No High or Severe stretches', level: Math.min(s.worst.level, 1) }
   return { text: parts.join(', '), level: s.worst.level }
 }
 
 export default function RouteCard({ route, selected, onSelect }: Props) {
-  const trouble = troubleSummary(route)
+  const { units } = useUnits()
+  const trouble = troubleSummary(route, units)
   const meta = riskMeta(trouble.level)
   return (
     <button
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      className={`w-full rounded-xl border p-4 text-left transition-colors ${
+      className={`w-full rounded-xl border p-3.5 text-left transition-colors ${
         selected ? 'border-sign bg-ink-850' : 'border-ink-700 bg-ink-900 hover:border-ink-500'
       }`}
     >
@@ -47,8 +50,8 @@ export default function RouteCard({ route, selected, onSelect }: Props) {
       </div>
 
       <RiskProfile
-        className="mt-3.5"
-        height={34}
+        className="mt-3"
+        height={26}
         segments={profileSegments(route.checkpoints)}
         label={`Risk along ${route.label}: ${trouble.text}`}
       />
@@ -58,14 +61,14 @@ export default function RouteCard({ route, selected, onSelect }: Props) {
         <span className={trouble.level >= 2 ? 'font-semibold' : 'text-ink-300'}>{trouble.text}</span>
       </p>
 
-      <dl className="mt-3 grid grid-cols-[1fr_1fr_1.35fr] gap-3 border-t border-ink-700 pt-3">
+      <dl className="mt-2.5 grid grid-cols-[1fr_1fr_1.35fr] gap-3 border-t border-ink-700 pt-2.5">
         <div>
           <dt className="text-xs text-ink-400">Drive time</dt>
           <dd className="mt-0.5 font-display text-base font-bold text-white">{formatDuration(route.duration_s)}</dd>
         </div>
         <div>
           <dt className="text-xs text-ink-400">Distance</dt>
-          <dd className="mt-0.5 font-display text-base font-bold text-white">{formatMiles(route.distance_mi)}</dd>
+          <dd className="mt-0.5 font-display text-base font-bold text-white">{formatDistance(route.distance_mi, units)}</dd>
         </div>
         <div>
           <dt className="text-xs text-ink-400">Arrive</dt>

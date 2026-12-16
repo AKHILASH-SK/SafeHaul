@@ -1,69 +1,94 @@
-import { formatMile, formatTime, timezoneLabel } from '../lib/format'
+import { timezoneLabel, formatTime } from '../lib/format'
+import { reasonLines } from '../lib/reasons'
 import { riskMeta } from '../lib/risk'
 import type { RouteResult } from '../lib/types'
+import { distanceUnit, formatMarker, formatSpeed, toRate, type UnitSystem } from '../units/units'
 import { RiskBadge } from './RiskBadge'
 
 interface Props {
   route: RouteResult
+  units: UnitSystem
   onFocus: (index: number) => void
 }
 
-export default function CheckpointTable({ route, onFocus }: Props) {
+export default function CheckpointTable({ route, units, onFocus }: Props) {
   const tz = timezoneLabel()
   return (
     <section aria-labelledby="cp-title">
       <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h3 id="cp-title" className="font-display text-lg font-bold text-white">
-          {route.label}: checkpoints
-        </h3>
+        <h4 id="cp-title" className="font-display text-lg font-bold text-white">
+          Every weather stop
+        </h4>
         <span className="text-xs text-ink-400">
           {route.checkpoints.length} stops, times in {tz}
         </span>
       </div>
-      <div className="max-h-[26rem] overflow-auto rounded-xl border border-ink-700">
-        <table className="w-full min-w-[430px] text-left text-sm">
+      <div className="max-h-[32rem] overflow-auto rounded-xl border border-ink-700">
+        <table className="w-full text-left text-[13px]">
           <caption className="sr-only">Weather and risk at each checkpoint of {route.label}</caption>
           <thead className="sticky top-0 z-10 bg-ink-850 text-xs text-ink-300">
             <tr>
-              <th scope="col" className="py-2 pl-4 pr-2 font-medium">Mile</th>
-              <th scope="col" className="px-2 py-2 font-medium">Arrive</th>
-              <th scope="col" className="px-2 py-2 font-medium">Wind</th>
-              <th scope="col" className="px-2 py-2 font-medium">Rain</th>
-              <th scope="col" className="px-2 py-2 font-medium">Snow</th>
-              <th scope="col" className="px-2 py-2 font-medium">Risk</th>
+              <th scope="col" className="py-2 pl-4 pr-1.5 font-medium">{distanceUnit(units) === 'km' ? 'Km' : 'Mile'}</th>
+              <th scope="col" className="px-1.5 py-2 font-medium">Arrive</th>
+              <th scope="col" className="px-1.5 py-2 font-medium">Wind</th>
+              <th scope="col" className="px-1.5 py-2 font-medium">Rain</th>
+              <th scope="col" className="px-1.5 py-2 font-medium">Snow</th>
+              <th scope="col" className="px-1.5 py-2 font-medium">Risk</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-ink-700/70">
-            {route.checkpoints.map((cp) => (
-              <tr key={cp.index} className="hover:bg-ink-850">
-                <td className="relative py-2 pl-4 pr-2">
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-y-0 left-0 w-1"
-                    style={{ background: riskMeta(cp.risk.level).color }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => onFocus(cp.index)}
-                    className="rounded font-display font-bold text-brand-400 underline-offset-2 hover:underline"
-                    aria-label={`Show mile ${formatMile(cp.mile)} on the map`}
-                  >
-                    {formatMile(cp.mile)}
-                  </button>
-                </td>
-                <td className="px-2 py-2 text-ink-200">{formatTime(cp.eta)}</td>
-                <td className="px-2 py-2 text-ink-200">{cp.weather.wind_mph.toFixed(0)} mph</td>
-                <td className="px-2 py-2 text-ink-200">{cp.weather.rain_in_hr.toFixed(2)}</td>
-                <td className="px-2 py-2 text-ink-200">{cp.weather.snow_in_hr.toFixed(2)}</td>
-                <td className="px-2 py-2">
-                  <RiskBadge level={cp.risk.level} />
-                </td>
-              </tr>
-            ))}
+          <tbody>
+            {route.checkpoints.map((cp) => {
+              const color = riskMeta(cp.risk.level).color
+              return (
+                <RowGroup key={cp.index}>
+                  <tr className={`hover:bg-ink-850 ${cp.risk.level === 0 ? 'border-b border-ink-700/70' : ''}`}>
+                    <td className="relative py-2 pl-4 pr-1.5">
+                      <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1" style={{ background: color }} />
+                      <button
+                        type="button"
+                        onClick={() => onFocus(cp.index)}
+                        className="rounded font-display font-bold text-brand-400 underline-offset-2 hover:underline"
+                        aria-label={`Show ${distanceUnit(units) === 'km' ? 'kilometre' : 'mile'} ${formatMarker(cp.mile, units)} on the map`}
+                      >
+                        {formatMarker(cp.mile, units)}
+                      </button>
+                    </td>
+                    <td className="whitespace-nowrap px-1.5 py-2 text-ink-200">{formatTime(cp.eta)}</td>
+                    <td className="whitespace-nowrap px-1.5 py-2 text-ink-200">{formatSpeed(cp.weather.wind_mph, units)}</td>
+                    <td className="whitespace-nowrap px-1.5 py-2 text-ink-200">{rate(cp.weather.rain_in_hr, units)}</td>
+                    <td className="whitespace-nowrap px-1.5 py-2 text-ink-200">{rate(cp.weather.snow_in_hr, units)}</td>
+                    <td className="px-1.5 py-2">
+                      <RiskBadge level={cp.risk.level} />
+                    </td>
+                  </tr>
+                  {cp.risk.level > 0 && (
+                    <tr className="border-b border-ink-700/70">
+                      <td />
+                      <td colSpan={5} className="pb-2 pr-3 text-xs leading-snug text-ink-400">
+                        {reasonLines(cp, units).join(' · ')}
+                      </td>
+                    </tr>
+                  )}
+                </RowGroup>
+              )
+            })}
           </tbody>
         </table>
       </div>
-      <p className="mt-2 text-xs text-ink-400">Rain and snow are in inches per hour. Select a mile to see it on the map.</p>
+      <p className="mt-2 text-xs text-ink-400">
+        Rain and snow are in {units === 'metric' ? 'millimetres' : 'inches'} per hour. Select a {distanceUnit(units) === 'km' ? 'kilometre' : 'mile'} to see it on the map.
+      </p>
     </section>
   )
+}
+
+/** Rain or snow rate without its unit (the unit is in the note under the table); 0 for none. */
+function rate(inchesPerHour: number, units: UnitSystem): string {
+  const v = toRate(inchesPerHour, units)
+  return v < 0.005 ? '0' : v.toFixed(units === 'metric' ? 1 : 2)
+}
+
+/** Lets a stop render as two table rows under one key. */
+function RowGroup({ children }: { children: React.ReactNode }) {
+  return <>{children}</>
 }

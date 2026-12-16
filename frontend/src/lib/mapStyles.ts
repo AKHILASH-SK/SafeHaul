@@ -23,9 +23,9 @@ const esriTiles = (path: string) => [`${ESRI}/${path}/MapServer/tile/{z}/{y}/{x}
 const SATELLITE: StyleSpecification = {
   version: 8,
   sources: {
-    imagery: { type: 'raster', tiles: esriTiles('World_Imagery'), tileSize: 256, maxzoom: 18, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' },
-    roads: { type: 'raster', tiles: esriTiles('Reference/World_Transportation'), tileSize: 256, maxzoom: 18 },
-    places: { type: 'raster', tiles: esriTiles('Reference/World_Boundaries_and_Places'), tileSize: 256, maxzoom: 18 },
+    imagery: { type: 'raster', tiles: esriTiles('World_Imagery'), tileSize: 256, maxzoom: 19, attribution: 'Imagery © Esri, Maxar, Earthstar Geographics' },
+    roads: { type: 'raster', tiles: esriTiles('Reference/World_Transportation'), tileSize: 256, maxzoom: 19 },
+    places: { type: 'raster', tiles: esriTiles('Reference/World_Boundaries_and_Places'), tileSize: 256, maxzoom: 19 },
   },
   layers: [
     { id: 'imagery', type: 'raster', source: 'imagery' },

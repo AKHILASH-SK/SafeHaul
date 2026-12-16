@@ -1,7 +1,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useSearchParams } from 'react-router-dom'
 import { BackupWeatherBanner, ErrorBanner, ServerStatusBanner, SyntheticWeatherBanner, WarningList } from '../components/Banners'
-import CheckpointTable from '../components/CheckpointTable'
+import RouteInspector from '../components/RouteInspector'
 import type { HeatState } from '../components/HeatmapPanel'
 import MapArea from '../components/MapArea'
 import type { FocusRequest } from '../components/MapView'
@@ -129,7 +129,15 @@ const Sidebar = memo(function Sidebar({ analysis, selectedId, onSelect, onSubmit
                 <RouteCard key={r.id} route={r} selected={r.id === selectedId} onSelect={() => onSelect(r.id)} />
               ))}
           </div>
-          {selected && <CheckpointTable route={selected} onFocus={(i) => onFocusCheckpoint(selected.id, i)} />}
+          {selected && (
+            <RouteInspector
+              routes={result.routes}
+              route={selected}
+              departure={result.departure}
+              onSelect={onSelect}
+              onFocus={(i) => onFocusCheckpoint(selected.id, i)}
+            />
+          )}
         </div>
       )}
     </div>
@@ -253,7 +261,7 @@ export default function Planner() {
   const result = analysis.kind === 'done' ? analysis.result : null
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto lg:grid lg:grid-cols-[440px_1fr] lg:overflow-hidden">
+    <div className="flex h-full flex-col overflow-y-auto lg:grid lg:grid-cols-[500px_1fr] lg:overflow-hidden">
       <aside className={`border-ink-700 lg:overflow-y-auto lg:border-r bg-ink-950 ${result ? 'order-last lg:order-none' : ''}`} aria-label="Trip planner">
         <Sidebar
           analysis={analysis}

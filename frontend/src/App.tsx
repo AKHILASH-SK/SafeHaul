@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 import { AuthProvider } from './auth/AuthProvider'
 import { ProfileProvider } from './auth/ProfileProvider'
+import { UnitsProvider } from './units/UnitsProvider'
 import RequireAccess from './components/RequireAccess'
 import Layout from './components/Layout'
 import Home from './pages/Home'
@@ -52,6 +53,7 @@ export default function App() {
       <ScrollToTop />
       <AuthProvider>
       <ProfileProvider>
+      <UnitsProvider>
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Home />} />
@@ -78,6 +80,7 @@ export default function App() {
           <Route path="*" element={<NotFound />} />
         </Route>
       </Routes>
+      </UnitsProvider>
       </ProfileProvider>
       </AuthProvider>
     </BrowserRouter>

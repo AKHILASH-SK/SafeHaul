@@ -38,6 +38,7 @@ export default function MapArea({ routes, selectedId, onSelect, origin, destinat
   const [styleId, setStyleId] = useState<StyleId>(loadStyle)
   const [terrain, setTerrain] = useState(false)
   const [radar, setRadar] = useState(false)
+  const [globe, setGlobe] = useState(false)
   const [fullscreen, setFullscreen] = useState(false)
 
   const [driveOn, setDriveOn] = useState(false)
@@ -138,6 +139,7 @@ export default function MapArea({ routes, selectedId, onSelect, origin, destinat
         styleId={styleId}
         terrain={terrain}
         radar={radar}
+        globe={globe}
         drive={driveOn ? { fraction, follow } : null}
         onFollowBreak={() => setFollow(false)}
       />
@@ -151,6 +153,8 @@ export default function MapArea({ routes, selectedId, onSelect, origin, destinat
         onTerrain={setTerrain}
         radar={radar}
         onRadar={setRadar}
+        globe={globe}
+        onGlobe={setGlobe}
         fullscreen={fullscreen}
         onFullscreen={toggleFullscreen}
         canDrive={canDrive}

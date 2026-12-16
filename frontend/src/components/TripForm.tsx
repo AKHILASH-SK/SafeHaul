@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { defaultDeparture, formatPounds, toLocalInputValue } from '../lib/format'
 import { PRESETS, type TripPreset } from '../lib/presets'
 import type { Interval, Place, TripRequest } from '../lib/types'
+import { formatWeight } from '../units/units'
 import PlaceInput from './PlaceInput'
 
 const MAX_LOAD = 120_000
@@ -147,7 +148,7 @@ export default function TripForm({ busy, onSubmit, initialPreset = null }: Props
         </div>
         <div>
           <label htmlFor="load" className={labelClass}>
-            Load weight (lb)
+            Load weight (pounds)
           </label>
           <input
             id="load"
@@ -170,7 +171,7 @@ export default function TripForm({ busy, onSubmit, initialPreset = null }: Props
         </p>
       )}
       <p id="load-hint" className={`-mt-3 text-sm leading-relaxed ${errors.load ? 'text-risk-severe' : 'text-ink-400'}`}>
-        {errors.load ?? (hint && `At ${formatPounds(loadNumber)}, ${hint}`)}
+        {errors.load ?? (hint && `At ${formatPounds(loadNumber)} (${formatWeight(loadNumber, 'metric')}), ${hint}`)}
       </p>
 
       <fieldset>

@@ -1,9 +1,12 @@
 import { formatDuration } from '../lib/format'
 import type { AnalyzeResponse } from '../lib/types'
+import { useUnits } from '../units/useUnits'
+import { formatDistance } from '../units/units'
 import { RiskIcon } from './RiskBadge'
 
 /** The answer to "which route?", up front and in plain language. */
 export default function Recommendation({ result }: { result: AnalyzeResponse }) {
+  const { units } = useUnits()
   const best = result.routes.find((r) => r.recommended)
 
   if (!best) {
@@ -29,7 +32,7 @@ export default function Recommendation({ result }: { result: AnalyzeResponse }) 
   let why: string
   if (clean && result.routes.length === 1) why = 'It is the only route available, and it has no Severe or High stretches.'
   else if (clean) why = 'It has no Severe or High stretches, and no other route does better.'
-  else why = `It has the least dangerous road: ${Math.round(s.severe_miles)} mi Severe and ${Math.round(s.high_miles)} mi High.`
+  else why = `It has the least dangerous road: ${formatDistance(s.severe_miles, units)} Severe and ${formatDistance(s.high_miles, units)} High.`
 
   return (
     <div role="status" className="rounded-xl border border-risk-low/40 bg-risk-low/10 p-4">

@@ -1,6 +1,8 @@
 import { RiskBadge, RiskIcon } from './RiskBadge'
 import { checkpointAt, etaAt, SPEEDS, type Speed } from '../lib/drive'
-import { formatDateTime, formatMile } from '../lib/format'
+import { formatDateTime } from '../lib/format'
+import { useUnits } from '../units/useUnits'
+import { distanceUnit, formatMarker, formatRate, formatSpeed } from '../units/units'
 import type { RouteResult } from '../lib/types'
 
 interface Props {
@@ -19,6 +21,7 @@ interface Props {
 
 /** Plays the trip: the truck moves along the route and the clock, mile and weather risk move with it. */
 export default function DrivePanel({ route, departure, fraction, onFraction, playing, onPlaying, speed, onSpeed, follow, onFollow, onClose }: Props) {
+  const { units } = useUnits()
   const cp = checkpointAt(route, fraction)
   const when = formatDateTime(etaAt(departure, route.duration_s, fraction).toISOString())
   const mile = fraction * route.distance_mi
@@ -37,7 +40,7 @@ export default function DrivePanel({ route, departure, fraction, onFraction, pla
         <div>
           <p className="font-display text-2xl font-extrabold leading-none text-white">{when}</p>
           <p className="mt-1 text-sm text-ink-300">
-            Mile {formatMile(mile)} of {formatMile(route.distance_mi)}
+            {distanceUnit(units) === 'km' ? 'Km' : 'Mile'} {formatMarker(mile, units)} of {formatMarker(route.distance_mi, units)}
           </p>
         </div>
         {cp && <RiskBadge level={cp.risk.level} />}
@@ -47,10 +50,10 @@ export default function DrivePanel({ route, departure, fraction, onFraction, pla
         <p className="mt-2 flex flex-wrap items-center gap-x-3 text-sm text-ink-300" aria-live="off">
           <span className="inline-flex items-center gap-1.5">
             <RiskIcon level={cp.risk.level} size={12} />
-            Wind {wx.wind_mph.toFixed(0)} mph
+            Wind {formatSpeed(wx.wind_mph, units)}
           </span>
-          <span>Rain {wx.rain_in_hr.toFixed(2)} in/hr</span>
-          <span>Snow {wx.snow_in_hr.toFixed(2)} in/hr</span>
+          <span>Rain {formatRate(wx.rain_in_hr, units)}</span>
+          <span>Snow {formatRate(wx.snow_in_hr, units)}</span>
         </p>
       )}
 
@@ -80,7 +83,7 @@ export default function DrivePanel({ route, departure, fraction, onFraction, pla
             onFraction(Number(e.target.value) / 1000)
           }}
           aria-label="Position along the route"
-          aria-valuetext={`Mile ${formatMile(mile)}, ${when}`}
+          aria-valuetext={`${distanceUnit(units) === 'km' ? 'Kilometre' : 'Mile'} ${formatMarker(mile, units)}, ${when}`}
           className="h-2 min-w-0 flex-1 cursor-pointer"
         />
       </div>

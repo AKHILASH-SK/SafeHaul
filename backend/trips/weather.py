@@ -169,6 +169,10 @@ def _key(lat: float, lon: float) -> tuple[float, float]:
         from .weather_nws import cell_key  # lazy: weather_nws imports this module
 
         return cell_key(lat, lon)
+    if source() == "metno":
+        from .weather_metno import cell_key
+
+        return cell_key(lat, lon)
     # Open-Meteo's grid is ~10 km, so 0.05 degrees (~3.5 mi) loses nothing real.
     return (round(round(lat / 0.05) * 0.05, 2), round(round(lon / 0.05) * 0.05, 2))
 
@@ -176,11 +180,12 @@ def _key(lat: float, lon: float) -> tuple[float, float]:
 def source() -> str:
     """The active weather source, from WEATHER_SOURCE:
 
-    'open-meteo' (default), 'nws' (US National Weather Service, a backup for when
-    Open-Meteo's free daily limit is used up) or 'synthetic' (dev/tests only).
+    'open-meteo' (default, worldwide), 'metno' (MET Norway, worldwide), 'nws' (US National
+    Weather Service, US only; the last two are backups for when Open-Meteo's free daily
+    limit is used up) or 'synthetic' (dev/tests only).
     """
     chosen = os.environ.get("WEATHER_SOURCE", "").strip().lower()
-    return chosen if chosen in ("nws", "synthetic") else "open-meteo"
+    return chosen if chosen in ("nws", "metno", "synthetic") else "open-meteo"
 
 
 def clear_cache() -> None:
@@ -223,6 +228,10 @@ def fetch_hourly(points: list[tuple[float, float]], start: datetime, end: dateti
             from .weather_nws import fetch_series  # lazy: weather_nws imports this module
 
             fetched = list(zip(missing, fetch_series(missing, win_start)))
+        elif source() == "metno":
+            from .weather_metno import fetch_series as fetch_metno
+
+            fetched = list(zip(missing, fetch_metno(missing, win_start)))
         else:
             batches = [missing[i : i + BATCH_SIZE] for i in range(0, len(missing), BATCH_SIZE)]
             with ThreadPoolExecutor(max_workers=min(len(batches), 6)) as pool:

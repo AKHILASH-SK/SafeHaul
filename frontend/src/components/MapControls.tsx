@@ -8,6 +8,8 @@ interface Props {
   onTerrain: (on: boolean) => void
   radar: boolean
   onRadar: (on: boolean) => void
+  globe: boolean
+  onGlobe: (on: boolean) => void
   fullscreen: boolean
   onFullscreen: () => void
   /** Offer "Drive the route" only once there is a route to drive. */
@@ -88,7 +90,8 @@ export default function MapControls(p: Props) {
             </div>
             <div className="mt-3 border-t border-ink-700 pt-2">
               <Toggle label="3D terrain" hint="Hills and mountains, tilted view" checked={p.terrain} onChange={p.onTerrain} />
-              <Toggle label="Live radar" hint="Where it is raining now (US only)" checked={p.radar} onChange={p.onRadar} />
+              <Toggle label="Globe view" hint="See the whole earth, then zoom in" checked={p.globe} onChange={p.onGlobe} />
+              <Toggle label="Live radar" hint="Where it is raining now, worldwide" checked={p.radar} onChange={p.onRadar} />
             </div>
           </div>
         )}

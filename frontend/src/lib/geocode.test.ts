@@ -23,7 +23,7 @@ const FEATURE = {
 }
 
 describe('searchPlaces', () => {
-  it('asks Mapbox only for valid types, US only, and maps the answer', async () => {
+  it('asks Mapbox only for valid types, worldwide, and maps the answer', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ features: [FEATURE] }) })
     vi.stubGlobal('fetch', fetchMock)
     const { searchPlaces } = await loadWithToken()
@@ -33,7 +33,7 @@ describe('searchPlaces', () => {
     const url = new URL(fetchMock.mock.calls[0][0] as string)
     expect(url.pathname).toBe('/search/geocode/v6/forward')
     expect(url.searchParams.get('q')).toBe('denv')
-    expect(url.searchParams.get('country')).toBe('us')
+    expect(url.searchParams.has('country')).toBe(false) // no country filter: any country works
     expect(url.searchParams.get('autocomplete')).toBe('true')
     const allowed = new Set(['country', 'region', 'postcode', 'district', 'place', 'locality', 'neighborhood', 'street', 'address'])
     for (const t of url.searchParams.get('types')!.split(',')) expect(allowed.has(t)).toBe(true)

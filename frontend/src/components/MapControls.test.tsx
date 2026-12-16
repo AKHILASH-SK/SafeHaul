@@ -11,6 +11,8 @@ function setup(over: Partial<Parameters<typeof MapControls>[0]> = {}) {
     onTerrain: vi.fn(),
     radar: false,
     onRadar: vi.fn(),
+    globe: false,
+    onGlobe: vi.fn(),
     fullscreen: false,
     onFullscreen: vi.fn(),
     canDrive: true,
@@ -39,6 +41,13 @@ describe('MapControls', () => {
     await userEvent.click(screen.getByRole('switch', { name: /Live radar/ }))
     expect(p.onTerrain).toHaveBeenCalledWith(true)
     expect(p.onRadar).toHaveBeenCalledWith(true)
+  })
+
+  it('switches the globe view', async () => {
+    const p = setup()
+    await userEvent.click(screen.getByRole('button', { name: 'Map layers' }))
+    await userEvent.click(screen.getByRole('switch', { name: /Globe view/ }))
+    expect(p.onGlobe).toHaveBeenCalledWith(true)
   })
 
   it('closes the menu with Escape', async () => {

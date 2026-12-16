@@ -45,3 +45,10 @@ export const LOAD_RULES: readonly string[] = [
   'Wind of 45–54 mph with a load over 30,000 lb is No Travel.',
   'Wind of 35–44 mph with a load over 40,000 lb is Severe.',
 ]
+
+/** Where each higher level starts, for charts: wind in mph, rain and snow in inches per hour. */
+export const LIMITS = {
+  wind: [25, 35, 45, 55],
+  rain: [0.1, 0.25, 0.5, 1.0],
+  snow: [0.5, 1.0, 2.0, 3.0],
+} as const

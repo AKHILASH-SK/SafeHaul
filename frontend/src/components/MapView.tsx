@@ -2,9 +2,13 @@ import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import { useEffect, useRef, useState } from 'react'
 import { pointAlong } from '../lib/drive'
-import { formatDateTime, formatMile } from '../lib/format'
+import { formatDateTime } from '../lib/format'
 import { boundsOf, buildRouteGradient, heatFeatures } from '../lib/mapGeo'
 import { styleById, type StyleId } from '../lib/mapStyles'
+import { fetchRadar } from '../lib/radar'
+import { reasonLines } from '../lib/reasons'
+import { useUnits } from '../units/useUnits'
+import { formatMarker, formatRate, formatSpeed, markerWord, type UnitSystem } from '../units/units'
 import { RISK, riskMeta } from '../lib/risk'
 import type { Checkpoint, HeatmapResponse, Place, RouteResult } from '../lib/types'
 
@@ -30,8 +34,10 @@ interface Props {
   styleId: StyleId
   /** Show the land in 3D (hills and mountains), tilted. */
   terrain: boolean
-  /** Show where it is raining right now (US National Weather Service radar). */
+  /** Show where it is raining right now (RainViewer radar, worldwide). */
   radar: boolean
+  /** Show the earth as a globe when zoomed out. */
+  globe: boolean
   /** Truck position along the selected route (0 to 1) while "drive the route" is on. */
   drive: { fraction: number; follow: boolean } | null
   /** The person dragged the map, so the camera should stop following the truck. */
@@ -41,9 +47,7 @@ interface Props {
 // Elevation for 3D terrain: the free public "terrarium" tiles, which need no key.
 const TERRAIN_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
 
-// Current radar picture from NOAA's open map service (US only, no key needed).
-const RADAR_TILES =
-  'https://opengeo.ncep.noaa.gov/geoserver/conus/conus_bref_qcd/ows?service=WMS&version=1.3.0&request=GetMap&layers=conus_bref_qcd&styles=&format=image/png&transparent=true&crs=EPSG:3857&bbox={bbox-epsg-3857}&width=256&height=256'
+const RADAR_REFRESH_MS = 5 * 60_000
 
 const EMPTY = { type: 'FeatureCollection', features: [] } as const
 const riskColorExpr = ['match', ['get', 'level'], ...RISK.flatMap((r) => [r.level, r.color]), '#888'] as never
@@ -52,7 +56,7 @@ function lineFeature(route: RouteResult) {
   return { type: 'Feature' as const, properties: { id: route.id }, geometry: { type: 'LineString' as const, coordinates: route.geometry } }
 }
 
-function popupContent(cp: Checkpoint, routeLabel: string): HTMLElement {
+function popupContent(cp: Checkpoint, routeLabel: string, units: UnitSystem): HTMLElement {
   const root = document.createElement('div')
   root.className = 'sh-popup'
   const add = (cls: string, text: string) => {
@@ -62,11 +66,14 @@ function popupContent(cp: Checkpoint, routeLabel: string): HTMLElement {
     root.appendChild(el)
     return el
   }
-  add('sh-popup-title', `${routeLabel} · mile ${formatMile(cp.mile)}`)
+  add('sh-popup-title', `${routeLabel} · ${markerWord(units).toLowerCase()} ${formatMarker(cp.mile, units)}`)
   add('sh-popup-risk', cp.risk.label).style.color = riskMeta(cp.risk.level).color
   add('sh-popup-row', `ETA ${formatDateTime(cp.eta)}`)
-  add('sh-popup-row', `Wind ${cp.weather.wind_mph.toFixed(0)} mph · Rain ${cp.weather.rain_in_hr.toFixed(2)} in/hr · Snow ${cp.weather.snow_in_hr.toFixed(2)} in/hr`)
-  cp.risk.reasons.forEach((r) => add('sh-popup-reason', r))
+  add(
+    'sh-popup-row',
+    `Wind ${formatSpeed(cp.weather.wind_mph, units)} · Rain ${formatRate(cp.weather.rain_in_hr, units)} · Snow ${formatRate(cp.weather.snow_in_hr, units)}`,
+  )
+  reasonLines(cp, units).forEach((r) => add('sh-popup-reason', r))
   return root
 }
 
@@ -82,13 +89,15 @@ function dot(className: string, label: string): HTMLElement {
   return el
 }
 
-export default function MapView({ routes, selectedId, onSelect, origin, destination, heatPoints, heatFrame, heatVisible, focus, styleId, terrain, radar, drive, onFollowBreak }: Props) {
+export default function MapView({ routes, selectedId, onSelect, origin, destination, heatPoints, heatFrame, heatVisible, focus, styleId, terrain, radar, globe, drive, onFollowBreak }: Props) {
+  const { units } = useUnits()
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<mapboxgl.Map | null>(null)
   const markersRef = useRef<mapboxgl.Marker[]>([])
   const popupRef = useRef<mapboxgl.Popup | null>(null)
   const truckRef = useRef<mapboxgl.Marker | null>(null)
   const bearingRef = useRef(0)
+  const scaleRef = useRef<mapboxgl.ScaleControl | null>(null)
   const appliedStyle = useRef(styleId)
   // Counts how many times the map's style has finished loading. Changing the style removes every
   // source and layer, so each load re-adds them and the effects below then fill them in again.
@@ -96,9 +105,9 @@ export default function MapView({ routes, selectedId, onSelect, origin, destinat
   const ready = epoch > 0
 
   // Always-current values for map event handlers (which are registered once).
-  const latest = useRef({ routes, selectedId, onSelect, onFollowBreak })
+  const latest = useRef({ routes, selectedId, onSelect, onFollowBreak, units })
   useEffect(() => {
-    latest.current = { routes, selectedId, onSelect, onFollowBreak }
+    latest.current = { routes, selectedId, onSelect, onFollowBreak, units }
   })
 
   function showPopup(cp: Checkpoint, routeLabel: string) {
@@ -107,7 +116,7 @@ export default function MapView({ routes, selectedId, onSelect, origin, destinat
     popupRef.current?.remove()
     popupRef.current = new mapboxgl.Popup({ offset: 14, maxWidth: '300px', className: 'sh-popup-box' })
       .setLngLat([cp.lon, cp.lat])
-      .setDOMContent(popupContent(cp, routeLabel))
+      .setDOMContent(popupContent(cp, routeLabel, latest.current.units))
       .addTo(map)
   }
 
@@ -122,25 +131,21 @@ export default function MapView({ routes, selectedId, onSelect, origin, destinat
       center: [-96, 38.5],
       zoom: 3.3,
       minZoom: 2,
+      maxZoom: 20, // satellite imagery is sharp enough at the top levels to see individual buildings
       attributionControl: true,
     })
     mapRef.current = map
     map.addControl(new mapboxgl.NavigationControl({ showCompass: true }), 'top-right')
-    map.addControl(new mapboxgl.ScaleControl({ unit: 'imperial' }), 'bottom-right')
+    scaleRef.current = new mapboxgl.ScaleControl({ unit: latest.current.units === 'metric' ? 'metric' : 'imperial' })
+    map.addControl(scaleRef.current, 'bottom-right')
 
     map.on('style.load', () => {
       map.addSource('terrain-dem', { type: 'raster-dem', tiles: [TERRAIN_TILES], encoding: 'terrarium', tileSize: 256, maxzoom: 14, attribution: 'Elevation: Mapzen, USGS, NASA' })
-      map.addSource('radar', { type: 'raster', tiles: [RADAR_TILES], tileSize: 256, attribution: 'Radar: NOAA / National Weather Service' })
       map.addSource('heat', { type: 'geojson', data: EMPTY })
       map.addSource('routes-other', { type: 'geojson', data: EMPTY })
       map.addSource('route-selected', { type: 'geojson', data: EMPTY, lineMetrics: true })
       map.addSource('checkpoints', { type: 'geojson', data: EMPTY })
 
-      map.addLayer({
-        id: 'radar-layer', type: 'raster', source: 'radar',
-        layout: { visibility: 'none' },
-        paint: { 'raster-opacity': 0.72, 'raster-fade-duration': 0 },
-      })
       map.addLayer({
         id: 'heat-layer',
         type: 'heatmap',
@@ -299,6 +304,11 @@ export default function MapView({ routes, selectedId, onSelect, origin, destinat
     src.setData(heatPoints && heatVisible ? { type: 'FeatureCollection', features: heatFeatures(heatPoints, heatFrame) } : EMPTY)
   }, [heatPoints, heatFrame, heatVisible, epoch, ready])
 
+  // The scale bar follows the units choice.
+  useEffect(() => {
+    scaleRef.current?.setUnit(units === 'metric' ? 'metric' : 'imperial')
+  }, [units])
+
   // --- base map style (satellite, streets, ...) -----------------------------
   useEffect(() => {
     const map = mapRef.current
@@ -310,9 +320,72 @@ export default function MapView({ routes, selectedId, onSelect, origin, destinat
   // --- live radar ---------------------------------------------------------
   useEffect(() => {
     const map = mapRef.current
-    if (!map || !ready || !map.getLayer('radar-layer')) return
-    map.setLayoutProperty('radar-layer', 'visibility', radar ? 'visible' : 'none')
+    if (!map || !ready) return
+    if (!radar) {
+      if (map.getLayer('radar-layer')) map.removeLayer('radar-layer')
+      if (map.getSource('radar')) map.removeSource('radar')
+      return
+    }
+    const controller = new AbortController()
+    const show = async () => {
+      try {
+        const frame = await fetchRadar(controller.signal)
+        if (controller.signal.aborted) return
+        const existing = map.getSource('radar') as mapboxgl.RasterTileSource | undefined
+        if (existing) {
+          existing.setTiles([frame.tiles])
+          return
+        }
+        map.addSource('radar', { type: 'raster', tiles: [frame.tiles], tileSize: 256, maxzoom: 7, attribution: 'Radar © RainViewer' })
+        map.addLayer(
+          { id: 'radar-layer', type: 'raster', source: 'radar', paint: { 'raster-opacity': 0.75, 'raster-fade-duration': 0 } },
+          map.getLayer('heat-layer') ? 'heat-layer' : undefined,
+        )
+      } catch {
+        // The radar is an extra; the map works without it.
+      }
+    }
+    void show()
+    const id = setInterval(() => void show(), RADAR_REFRESH_MS)
+    return () => {
+      controller.abort()
+      clearInterval(id)
+    }
   }, [radar, epoch, ready])
+
+  // --- globe ------------------------------------------------------------------
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready) return
+    map.setProjection(globe ? 'globe' : 'mercator')
+    map.setMinZoom(globe ? 0.8 : 2)
+    if (globe) {
+      map.setFog({
+        color: 'rgb(18, 22, 30)',
+        'high-color': 'rgb(40, 96, 196)',
+        'horizon-blend': 0.05,
+        'space-color': 'rgb(4, 5, 9)',
+        'star-intensity': 0.7,
+      })
+    } else {
+      map.setFog(null)
+    }
+  }, [globe, epoch, ready])
+
+  // Pull back to see the whole earth when the globe is switched on, and return to the routes when it is off.
+  const globeSeen = useRef(globe)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !ready || globeSeen.current === globe) return
+    globeSeen.current = globe
+    if (globe) {
+      map.flyTo({ zoom: 1.6, pitch: 0, bearing: 0, duration: 1800 })
+    } else {
+      const b = boundsOf(latest.current.routes.map((r) => r.geometry))
+      if (b) map.fitBounds(b, { padding: { top: 70, bottom: 130, left: 50, right: 50 }, duration: 1200, maxZoom: 9 })
+      else map.flyTo({ center: [-96, 38.5], zoom: 3.3, duration: 1200 })
+    }
+  }, [globe, ready])
 
   // --- 3D terrain -----------------------------------------------------------
   useEffect(() => {
@@ -320,12 +393,24 @@ export default function MapView({ routes, selectedId, onSelect, origin, destinat
     if (!map || !ready || !map.getSource('terrain-dem')) return
     if (terrain) {
       map.setTerrain({ source: 'terrain-dem', exaggeration: 1.5 })
+      // Buildings stand up from the ground when zoomed in (the vector map styles have them; satellite does not).
+      if (map.getSource('composite') && !map.getLayer('buildings-3d')) {
+        map.addLayer(
+          {
+            id: 'buildings-3d', type: 'fill-extrusion', source: 'composite', 'source-layer': 'building', minzoom: 14,
+            filter: ['==', ['get', 'extrude'], 'true'],
+            paint: { 'fill-extrusion-color': '#8c929c', 'fill-extrusion-height': ['get', 'height'], 'fill-extrusion-base': ['get', 'min_height'], 'fill-extrusion-opacity': 0.7 },
+          },
+          'routes-other-casing',
+        )
+      }
       if (!map.getLayer('sky')) {
         map.addLayer({ id: 'sky', type: 'sky', paint: { 'sky-type': 'atmosphere', 'sky-atmosphere-sun': [0, 0], 'sky-atmosphere-sun-intensity': 8 } })
       }
     } else {
       map.setTerrain(null)
       if (map.getLayer('sky')) map.removeLayer('sky')
+      if (map.getLayer('buildings-3d')) map.removeLayer('buildings-3d')
     }
   }, [terrain, epoch, ready])
 
