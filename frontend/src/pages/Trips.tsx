@@ -3,6 +3,8 @@ import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { formatPounds } from '../lib/format'
 import { deleteTrip, listTrips, MAX_SAVED_TRIPS, type SavedTrip } from '../lib/savedTrips'
+import { spacingLabel } from '../lib/spacing'
+import { useUnits } from '../units/useUnits'
 
 type Load = { kind: 'loading' } | { kind: 'error'; message: string } | { kind: 'ready'; trips: SavedTrip[] }
 
@@ -12,6 +14,7 @@ function savedOn(d: Date | null): string {
 
 export default function Trips() {
   const { status, user, getIdToken } = useAuth()
+  const { units } = useUnits()
   const navigate = useNavigate()
   const [load, setLoad] = useState<Load>({ kind: 'loading' })
   const [confirming, setConfirming] = useState<string | null>(null)
@@ -106,7 +109,7 @@ export default function Trips() {
                     <div className="min-w-0">
                       <h2 className="font-display text-xl font-bold text-white wrap-anywhere">{t.title}</h2>
                       <p className="mt-1 text-sm text-ink-300">
-                        {formatPounds(t.load_lb)}, weather checked every {t.interval_mi} miles
+                        {formatPounds(t.load_lb)}, weather checked {spacingLabel(t.interval_mi, units)}
                         {t.createdAt && <span className="text-ink-400">, saved {savedOn(t.createdAt)}</span>}
                       </p>
                     </div>

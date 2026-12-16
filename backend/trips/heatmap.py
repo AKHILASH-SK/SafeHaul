@@ -69,7 +69,7 @@ def build_heatmap(
         out.append([round(lat, 3), round(lon, 3), levels])
 
     return {
-        "weather_source": weather.source(),
+        "weather_source": weather.used_source(),
         "start": series[0].start.isoformat(),
         "frames": frames,
         "points": out,  # [lat, lon, "0120..."] one digit (risk level) per hour

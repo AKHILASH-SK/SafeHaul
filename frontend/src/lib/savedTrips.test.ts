@@ -6,7 +6,15 @@ const origin = { lat: 39.74, lon: -104.99, label: 'Denver, Colorado, United Stat
 const destination = { lat: 41.26, lon: -95.93, label: 'Omaha, Nebraska, United States' }
 const good = { title: 'Denver to Omaha', origin, destination, load_lb: 44000, interval_mi: 25 }
 
+const parseSpacingOf = (data: unknown) => parseSavedTrip('x', data)?.interval_mi
+
 describe('parseSavedTrip', () => {
+  it('keeps a custom spacing between the limits', () => {
+    expect(parseSpacingOf({ ...good, interval_mi: 12.5 })).toBe(12.5)
+    expect(parseSpacingOf({ ...good, interval_mi: 5 })).toBe(5)
+    expect(parseSpacingOf({ ...good, interval_mi: 100 })).toBe(100)
+  })
+
   it('accepts a well-formed document and reads the saved date', () => {
     const when = new Date('2026-12-15T10:00:00Z')
     const trip = parseSavedTrip('abc', { ...good, created_at: '2026-12-15T10:00:00+00:00' })
@@ -29,7 +37,8 @@ describe('parseSavedTrip', () => {
     ['non-numeric coordinates', { ...good, origin: { ...origin, lon: '1' } }],
     ['load over the limit', { ...good, load_lb: 999_999 }],
     ['fractional load', { ...good, load_lb: 100.5 }],
-    ['unsupported interval', { ...good, interval_mi: 33 }],
+    ['spacing below the minimum', { ...good, interval_mi: 3 }],
+    ['spacing above the maximum', { ...good, interval_mi: 250 }],
   ])('rejects %s', (_name, data) => {
     expect(parseSavedTrip('x', data)).toBeNull()
   })

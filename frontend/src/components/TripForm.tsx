@@ -1,19 +1,21 @@
 import { useState, type FormEvent } from 'react'
 import { defaultDeparture, formatPounds, toLocalInputValue } from '../lib/format'
 import { PRESETS, type TripPreset } from '../lib/presets'
-import type { Interval, Place, TripRequest } from '../lib/types'
-import { formatWeight } from '../units/units'
+import { isPresetSpacing, MAX_SPACING_MI, MIN_SPACING_MI, parseSpacing, PRESET_SPACINGS, spacingInputValue } from '../lib/spacing'
+import type { Place, TripRequest } from '../lib/types'
+import { distanceUnit, formatWeight, toDistance } from '../units/units'
+import { useUnits } from '../units/useUnits'
 import PlaceInput from './PlaceInput'
 
 const MAX_LOAD = 120_000
 const MAX_DAYS_AHEAD = 7
-const INTERVALS: Interval[] = [10, 25, 50]
 
 interface Errors {
   origin?: string
   destination?: string
   depart?: string
   load?: string
+  spacing?: string
 }
 
 interface Props {
@@ -37,7 +39,11 @@ export default function TripForm({ busy, onSubmit, initialPreset = null }: Props
   const [destination, setDestination] = useState<Place | null>(initialPreset?.destination ?? null)
   const [depart, setDepart] = useState(() => toLocalInputValue(defaultDeparture()))
   const [load, setLoad] = useState(initialPreset ? String(initialPreset.load_lb) : '42000')
-  const [interval, setInterval] = useState<Interval>(initialPreset?.interval_mi ?? 25)
+  const { units } = useUnits()
+  const startSpacing = initialPreset?.interval_mi ?? 25
+  /** 'custom' shows the box; otherwise the number is one of the quick choices. */
+  const [spacing, setSpacing] = useState<number | 'custom'>(isPresetSpacing(startSpacing) ? startSpacing : 'custom')
+  const [customText, setCustomText] = useState(() => (isPresetSpacing(startSpacing) ? '' : spacingInputValue(startSpacing, units)))
   const [errors, setErrors] = useState<Errors>({})
 
   const [bounds] = useState(() => {
@@ -65,6 +71,10 @@ export default function TripForm({ busy, onSubmit, initialPreset = null }: Props
     if (load === '' || !Number.isFinite(loadNumber) || loadNumber < 0 || loadNumber > MAX_LOAD || !Number.isInteger(loadNumber)) {
       e.load = `Enter a whole number of pounds between 0 and ${MAX_LOAD.toLocaleString('en-US')}.`
     }
+    if (spacing === 'custom') {
+      const parsed = parseSpacing(customText, units)
+      if (!parsed.ok) e.spacing = parsed.error
+    }
     return e
   }
 
@@ -73,12 +83,14 @@ export default function TripForm({ busy, onSubmit, initialPreset = null }: Props
     const found = validate()
     setErrors(found)
     if (Object.keys(found).length || !origin || !destination) return
+    const interval = spacing === 'custom' ? parseSpacing(customText, units) : { ok: true as const, miles: spacing }
+    if (!interval.ok) return
     onSubmit({
       origin,
       destination,
       depart_at: new Date(depart).toISOString(),
       load_lb: loadNumber,
-      interval_mi: interval,
+      interval_mi: interval.miles,
     })
   }
 
@@ -86,6 +98,9 @@ export default function TripForm({ busy, onSubmit, initialPreset = null }: Props
     setOrigin(p.origin)
     setDestination(p.destination)
     setLoad(String(p.load_lb))
+    const next = p.interval_mi ?? 25
+    setSpacing(isPresetSpacing(next) ? next : 'custom')
+    setCustomText(isPresetSpacing(next) ? '' : spacingInputValue(next, units))
     setDepart(toLocalInputValue(defaultDeparture()))
     setErrors({})
   }
@@ -176,20 +191,49 @@ export default function TripForm({ busy, onSubmit, initialPreset = null }: Props
 
       <fieldset>
         <legend className={labelClass}>Check the weather every</legend>
-        <div className="grid grid-cols-3 gap-0 overflow-hidden rounded-[0.625rem] border border-ink-600" role="radiogroup">
-          {INTERVALS.map((n) => (
+        <div className="grid grid-cols-4 gap-0 overflow-hidden rounded-[0.625rem] border border-ink-600" role="radiogroup">
+          {[...PRESET_SPACINGS, 'custom' as const].map((n) => (
             <label
               key={n}
-              className={`cursor-pointer border-ink-600 px-3 py-2.5 text-center text-sm font-semibold transition-colors not-first:border-l has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-brand-400 ${
-                interval === n ? 'bg-sign text-ink-950' : 'bg-ink-900 text-ink-200 hover:bg-ink-800'
+              className={`cursor-pointer border-ink-600 px-2 py-2.5 text-center text-sm font-semibold transition-colors not-first:border-l has-focus-visible:outline-2 has-focus-visible:-outline-offset-2 has-focus-visible:outline-brand-400 ${
+                spacing === n ? 'bg-sign text-ink-950' : 'bg-ink-900 text-ink-200 hover:bg-ink-800'
               }`}
             >
-              <input type="radio" name="interval" value={n} checked={interval === n} onChange={() => setInterval(n)} className="sr-only" />
-              {n} miles
+              <input type="radio" name="interval" value={n} checked={spacing === n} onChange={() => setSpacing(n)} className="sr-only" />
+              {n === 'custom' ? 'Custom' : `${Math.round(toDistance(n, units))} ${distanceUnit(units)}`}
             </label>
           ))}
         </div>
-        <p className="mt-1.5 text-sm text-ink-400">Shorter steps read the forecast more often along the road.</p>
+        {spacing === 'custom' && (
+          <div className="mt-2.5">
+            <label htmlFor="spacing-custom" className="mb-1.5 block text-sm text-ink-300">
+              Distance between checks ({distanceUnit(units) === 'km' ? 'kilometres' : 'miles'})
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                id="spacing-custom"
+                type="number"
+                inputMode="decimal"
+                min={Math.round(toDistance(MIN_SPACING_MI, units))}
+                max={Math.round(toDistance(MAX_SPACING_MI, units))}
+                step="any"
+                value={customText}
+                onChange={(e) => setCustomText(e.target.value)}
+                placeholder={units === 'metric' ? 'e.g. 15' : 'e.g. 10'}
+                aria-invalid={errors.spacing ? true : undefined}
+                aria-describedby="spacing-hint"
+                className="field w-32"
+              />
+              <span className="text-sm text-ink-300">{distanceUnit(units)}</span>
+            </div>
+          </div>
+        )}
+        <p id="spacing-hint" className={`mt-1.5 text-sm ${errors.spacing ? 'text-risk-severe' : 'text-ink-400'}`}>
+          {errors.spacing ??
+            (spacing === 'custom'
+              ? `Anywhere from ${Math.round(toDistance(MIN_SPACING_MI, units))} to ${Math.round(toDistance(MAX_SPACING_MI, units))} ${distanceUnit(units)}. Shorter steps read the forecast more often.`
+              : 'Shorter steps read the forecast more often along the road. Choose Custom for any distance.')}
+        </p>
       </fieldset>
 
       <button type="submit" disabled={busy} className="btn-sign w-full px-4 py-3.5 text-lg">

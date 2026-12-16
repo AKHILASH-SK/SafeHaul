@@ -15,6 +15,7 @@
 
 from __future__ import annotations
 
+import contextvars
 import logging
 import os
 import threading
@@ -160,16 +161,17 @@ def _fetch_batch(points: list[tuple[float, float]], start: datetime, end: dateti
 
 # --- cache -------------------------------------------------------------------
 
-_cache: dict[tuple[float, float], tuple[float, HourlySeries]] = {}
+_cache: dict[tuple[str, float, float], tuple[float, HourlySeries]] = {}
 _lock = threading.Lock()
 
 
-def _key(lat: float, lon: float) -> tuple[float, float]:
-    if source() == "nws":
+def _key(lat: float, lon: float, src: str | None = None) -> tuple[float, float]:
+    src = src or source()
+    if src == "nws":
         from .weather_nws import cell_key  # lazy: weather_nws imports this module
 
         return cell_key(lat, lon)
-    if source() == "metno":
+    if src == "metno":
         from .weather_metno import cell_key
 
         return cell_key(lat, lon)
@@ -193,9 +195,46 @@ def clear_cache() -> None:
         _cache.clear()
 
 
+# The source that actually produced the last forecast in this request (it differs from
+# source() when the default service was down and the worldwide backup stepped in).
+_used: contextvars.ContextVar[str | None] = contextvars.ContextVar("weather_used_source", default=None)
+
+
+def used_source() -> str:
+    """The source behind the forecast just fetched, for telling the user where the numbers came from."""
+    return _used.get() or source()
+
+
+def _fallback_enabled() -> bool:
+    return os.environ.get("WEATHER_FALLBACK", "").strip().lower() not in ("off", "0", "false", "no")
+
+
 def fetch_hourly(points: list[tuple[float, float]], start: datetime, end: datetime) -> list[HourlySeries]:
     """Forecast series for each (lat, lon), in the same order as `points`,
-    trimmed to the hours between `start` and `end`."""
+    trimmed to the hours between `start` and `end`.
+
+    If the default service (Open-Meteo) is rate limited or down, MET Norway, which also
+    covers the whole world, answers instead, so a trip still gets a real forecast.
+    Turn that off with WEATHER_FALLBACK=off.
+    """
+    src = source()
+    try:
+        out = _fetch_hourly(points, start, end, src)
+    except WeatherError as exc:
+        if src != "open-meteo" or not _fallback_enabled() or "outside the forecast range" in str(exc):
+            raise
+        log.warning("Open-Meteo failed (%s); trying MET Norway", exc)
+        try:
+            out = _fetch_hourly(points, start, end, "metno")
+        except WeatherError:
+            raise exc from None  # the first error is the more useful one to show
+        _used.set("metno")
+        return out
+    _used.set(src)
+    return out
+
+
+def _fetch_hourly(points: list[tuple[float, float]], start: datetime, end: datetime, src: str) -> list[HourlySeries]:
     if not points:
         return []
 
@@ -207,28 +246,28 @@ def fetch_hourly(points: list[tuple[float, float]], start: datetime, end: dateti
     if start >= end:
         raise WeatherError("requested time is outside the forecast range")
 
-    if source() == "synthetic":
+    if src == "synthetic":
         from .weather_synthetic import series_for  # imported lazily: dev/test only
 
         start_h = start.replace(minute=0, second=0, microsecond=0)
         return [series_for(lat, lon, start_h, end) for lat, lon in points]
 
-    keys = list(dict.fromkeys(_key(lat, lon) for lat, lon in points))
+    keys = list(dict.fromkeys(_key(lat, lon, src) for lat, lon in points))
     t = time.monotonic()
     found: dict[tuple[float, float], HourlySeries] = {}
     with _lock:
         for k in keys:
-            entry = _cache.get(k)
+            entry = _cache.get((src, *k))
             if entry and entry[0] >= t:
                 found[k] = entry[1]
     missing = [k for k in keys if k not in found]
 
     if missing:
-        if source() == "nws":
+        if src == "nws":
             from .weather_nws import fetch_series  # lazy: weather_nws imports this module
 
             fetched = list(zip(missing, fetch_series(missing, win_start)))
-        elif source() == "metno":
+        elif src == "metno":
             from .weather_metno import fetch_series as fetch_metno
 
             fetched = list(zip(missing, fetch_metno(missing, win_start)))
@@ -242,6 +281,6 @@ def fetch_hourly(points: list[tuple[float, float]], start: datetime, end: dateti
                 _cache.clear()
             for k, s in fetched:
                 found[k] = s
-                _cache[k] = (t + CACHE_TTL_S, s)
+                _cache[(src, *k)] = (t + CACHE_TTL_S, s)
 
-    return [found[_key(lat, lon)].trimmed(start, end) for lat, lon in points]
+    return [found[_key(lat, lon, src)].trimmed(start, end) for lat, lon in points]

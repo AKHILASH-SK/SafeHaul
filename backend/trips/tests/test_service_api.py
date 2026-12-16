@@ -104,7 +104,7 @@ class ApiTests(SimpleTestCase):
         for changes, field in [
             ({"load_lb": -1}, "load_lb"),
             ({"load_lb": 999999}, "load_lb"),
-            ({"interval_mi": 30}, "interval_mi"),
+            ({"interval_mi": 3}, "interval_mi"),
             ({"depart_at": "2001-01-01T00:00:00Z"}, "depart_at"),
             ({"depart_at": (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()}, "depart_at"),
             ({"depart_at": "tomorrow"}, "depart_at"),

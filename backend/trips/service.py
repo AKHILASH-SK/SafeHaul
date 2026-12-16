@@ -8,7 +8,7 @@ from datetime import datetime, timedelta
 from typing import Callable
 
 from . import routing, weather
-from .checkpoints import Checkpoint, sample_checkpoints
+from .checkpoints import MAX_CHECKPOINTS_PER_ROUTE, Checkpoint, sample_checkpoints
 from .recommend import RouteSummary, Segment, rank_routes, recommend, summarize
 from .risk import RiskResult, assess
 
@@ -30,6 +30,10 @@ def _forecast_covers(series: weather.HourlySeries, when: datetime) -> bool:
     return when <= end + timedelta(hours=1)
 
 
+class SpacingError(ValueError):
+    """The weather spacing asked for would mean too many stops on this trip."""
+
+
 def analyze_trip(
     origin: Place,
     destination: Place,
@@ -42,6 +46,13 @@ def analyze_trip(
     weather_fetcher: Callable = weather.fetch_hourly,
 ) -> dict:
     found = route_finder((origin["lon"], origin["lat"]), (destination["lon"], destination["lat"]), token)
+
+    for r in found:
+        if r.distance_mi / interval_mi > MAX_CHECKPOINTS_PER_ROUTE:
+            raise SpacingError(
+                f"Checking every {interval_mi:g} miles would mean more than {MAX_CHECKPOINTS_PER_ROUTE} stops "
+                f"on a {r.distance_mi:,.0f} mile route. Choose a larger spacing."
+            )
 
     sampled = [
         sample_checkpoints(r.coords, r.distance_mi, r.duration_s, depart_at, interval_mi) for r in found
@@ -78,7 +89,7 @@ def analyze_trip(
         warnings.append("Part of this trip is beyond the available forecast; the last forecast hour was used there.")
 
     return {
-        "weather_source": weather.source(),
+        "weather_source": weather.used_source(),
         "departure": depart_at.isoformat(),
         "load_lb": load_lb,
         "interval_mi": interval_mi,

@@ -11,7 +11,7 @@ import logging
 from pymongo.errors import PyMongoError
 
 from . import heatmap, service, store
-from .checkpoints import ALLOWED_INTERVALS_MI
+from .checkpoints import MAX_INTERVAL_MI, MIN_INTERVAL_MI
 from .firebase_auth import AuthError, Claims, verify_bearer
 from .routing import RoutingError
 from .weather import WeatherError
@@ -33,7 +33,7 @@ class TripRequestSerializer(serializers.Serializer):
     destination = PlaceSerializer()
     depart_at = serializers.DateTimeField()
     load_lb = serializers.IntegerField(min_value=0, max_value=MAX_LOAD_LB)
-    interval_mi = serializers.ChoiceField(choices=ALLOWED_INTERVALS_MI, default=25)
+    interval_mi = serializers.FloatField(min_value=MIN_INTERVAL_MI, max_value=MAX_INTERVAL_MI, default=25)
 
     def validate_depart_at(self, value):
         now = timezone.now()
@@ -132,9 +132,11 @@ class AnalyzeView(_GatedView):
                 data["destination"],
                 data["depart_at"],
                 data["load_lb"],
-                int(data["interval_mi"]),
+                data["interval_mi"],
                 token=settings.MAPBOX_TOKEN,
             )
+        except service.SpacingError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except (RoutingError, WeatherError) as exc:
             return Response({"error": str(exc)}, status=status.HTTP_502_BAD_GATEWAY)
         return Response(result)
@@ -150,13 +152,13 @@ class SavedTripSerializer(serializers.Serializer):
     origin = SavedPlaceSerializer()
     destination = SavedPlaceSerializer()
     load_lb = serializers.IntegerField(min_value=0, max_value=MAX_LOAD_LB)
-    interval_mi = serializers.ChoiceField(choices=ALLOWED_INTERVALS_MI)
+    interval_mi = serializers.FloatField(min_value=MIN_INTERVAL_MI, max_value=MAX_INTERVAL_MI)
 
     def validate(self, data):
         o, d = data["origin"], data["destination"]
         if abs(o["lat"] - d["lat"]) < 0.01 and abs(o["lon"] - d["lon"]) < 0.01:
             raise serializers.ValidationError("Origin and destination are the same place.")
-        data["interval_mi"] = int(data["interval_mi"])
+        data["interval_mi"] = round(float(data["interval_mi"]), 1)
         return data
 
 

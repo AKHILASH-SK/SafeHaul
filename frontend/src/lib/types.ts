@@ -6,7 +6,8 @@ export interface Place {
   label: string
 }
 
-export type Interval = 10 | 25 | 50
+/** Miles between weather checks: 5 to 100, in steps of 0.1. */
+export type Interval = number
 
 export interface TripRequest {
   origin: Place

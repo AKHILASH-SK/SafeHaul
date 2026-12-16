@@ -1,5 +1,6 @@
 import { ApiError, createSavedTrip, listSavedTrips, removeSavedTrip } from './api'
 import { shortPlace } from './format'
+import { MAX_SPACING_MI, MIN_SPACING_MI } from './spacing'
 import type { Interval, Place, TripRequest } from './types'
 
 /** Keeps one person's list small. The server enforces the same limit. */
@@ -46,7 +47,7 @@ export function parseSavedTrip(id: string, data: unknown): SavedTrip | null {
   const interval = d.interval_mi
   if (!origin || !destination) return null
   if (typeof load !== 'number' || !Number.isInteger(load) || load < 0 || load > 120_000) return null
-  if (interval !== 10 && interval !== 25 && interval !== 50) return null
+  if (typeof interval !== 'number' || !Number.isFinite(interval) || interval < MIN_SPACING_MI || interval > MAX_SPACING_MI) return null
   return {
     id,
     title: typeof d.title === 'string' && d.title ? d.title : tripTitle(origin, destination),

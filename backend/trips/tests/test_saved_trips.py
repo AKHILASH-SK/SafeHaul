@@ -128,7 +128,7 @@ class SavedTripsApiTests(SimpleTestCase):
         bad = {
             "same place": {**TRIP, "destination": ORIGIN},
             "load too big": {**TRIP, "load_lb": 999999},
-            "bad interval": {**TRIP, "interval_mi": 33},
+            "bad interval": {**TRIP, "interval_mi": 3},
             "latitude out of range": {**TRIP, "origin": {**ORIGIN, "lat": 120}},
             "no label": {**TRIP, "origin": {"lat": 1, "lon": 1, "label": ""}},
             "missing destination": {k: v for k, v in TRIP.items() if k != "destination"},

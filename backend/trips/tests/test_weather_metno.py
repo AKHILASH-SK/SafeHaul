@@ -1,6 +1,6 @@
 """The MET Norway worldwide backup source, with the network faked."""
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from unittest import mock
 
 from django.test import SimpleTestCase
@@ -111,3 +111,56 @@ class SourceSelectionTests(SimpleTestCase):
         with mock.patch.dict("os.environ", {"WEATHER_SOURCE": "metno"}):
             self.assertEqual(weather.source(), "metno")
             self.assertEqual(weather._key(51.53, -0.07), weather_metno.cell_key(51.53, -0.07))
+
+
+class FallbackTests(SimpleTestCase):
+    """When Open-Meteo fails, MET Norway answers and the response says so."""
+
+    def setUp(self):
+        weather.clear_cache()
+        self.addCleanup(weather.clear_cache)
+        env = mock.patch.dict("os.environ", {"WEATHER_FALLBACK": "on"})
+        env.start()
+        self.addCleanup(env.stop)
+        self.start = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
+
+    def _series(self):
+        return weather.HourlySeries(self.start, (10.0, 11.0, 12.0), (0.0, 0.0, 0.0), (0.0, 0.0, 0.0))
+
+    def test_uses_met_norway_when_open_meteo_is_down(self):
+        with mock.patch.object(weather, "_fetch_batch", side_effect=WeatherError("the free weather forecast service has reached its daily limit")), mock.patch.object(
+            weather_metno, "fetch_series", return_value=[self._series()]
+        ) as metno:
+            out = weather.fetch_hourly([(51.5, -0.1)], self.start, self.start + timedelta(hours=2))
+        self.assertEqual(len(out), 1)
+        metno.assert_called_once()
+        self.assertEqual(weather.used_source(), "metno")
+
+    def test_reports_the_first_error_when_both_fail(self):
+        with mock.patch.object(weather, "_fetch_batch", side_effect=WeatherError("daily limit reached")), mock.patch.object(
+            weather_metno, "fetch_series", side_effect=WeatherError("metno down")
+        ):
+            with self.assertRaisesRegex(WeatherError, "daily limit reached"):
+                weather.fetch_hourly([(51.5, -0.1)], self.start, self.start + timedelta(hours=2))
+
+    def test_can_be_switched_off(self):
+        with mock.patch.dict("os.environ", {"WEATHER_FALLBACK": "off"}), mock.patch.object(
+            weather, "_fetch_batch", side_effect=WeatherError("daily limit reached")
+        ), mock.patch.object(weather_metno, "fetch_series") as metno:
+            with self.assertRaises(WeatherError):
+                weather.fetch_hourly([(51.5, -0.1)], self.start, self.start + timedelta(hours=2))
+        metno.assert_not_called()
+
+    def test_a_chosen_backup_source_does_not_fall_back_again(self):
+        with mock.patch.dict("os.environ", {"WEATHER_SOURCE": "nws"}), mock.patch(
+            "trips.weather_nws.fetch_series", side_effect=WeatherError("nws only covers the US")
+        ), mock.patch.object(weather_metno, "fetch_series") as metno:
+            with self.assertRaises(WeatherError):
+                weather.fetch_hourly([(51.5, -0.1)], self.start, self.start + timedelta(hours=2))
+        metno.assert_not_called()
+
+    def test_the_two_sources_do_not_share_cached_forecasts(self):
+        with mock.patch.object(weather, "_fetch_batch", return_value=[self._series()]):
+            weather.fetch_hourly([(51.5, -0.1)], self.start, self.start + timedelta(hours=2))
+        self.assertEqual(weather.used_source(), "open-meteo")
+        self.assertTrue(all(k[0] == "open-meteo" for k in weather._cache))

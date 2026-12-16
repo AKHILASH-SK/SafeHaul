@@ -23,7 +23,7 @@ export function describeValidation(body: unknown): string {
     const parts: string[] = []
     for (const [field, value] of Object.entries(body as Record<string, unknown>)) {
       const text = Array.isArray(value) ? value.map(String).join(' ') : typeof value === 'object' ? describeValidation(value) : String(value)
-      const name = field === 'non_field_errors' ? '' : `${field.replace(/_/g, ' ')}: `
+      const name = field === 'non_field_errors' || field === 'error' ? '' : `${field.replace(/_/g, ' ')}: `
       parts.push(`${name}${text}`)
     }
     if (parts.length) return parts.join(' · ')

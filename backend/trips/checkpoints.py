@@ -7,7 +7,11 @@ from datetime import datetime, timedelta
 
 from .geo import Coord, cumulative_miles, point_at
 
-ALLOWED_INTERVALS_MI = (10, 25, 50)
+# People can pick any spacing from 5 miles up to 100; 10, 25 and 50 are the usual choices.
+MIN_INTERVAL_MI = 5.0
+MAX_INTERVAL_MI = 100.0
+# A very long trip at a very small spacing would mean thousands of weather lookups.
+MAX_CHECKPOINTS_PER_ROUTE = 400
 
 
 @dataclass(frozen=True)
