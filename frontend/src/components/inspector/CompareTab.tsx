@@ -40,19 +40,19 @@ export default function CompareTab({ routes, selectedId, units, onSelect }: Prop
     <div>
       <h4 className="font-display text-lg font-bold text-ink-50">Compare the routes</h4>
       <p className="mt-0.5 text-sm leading-relaxed text-ink-300">
-        The best value in each row is marked. Routes are ranked by the least Severe road, then the least High road, then the lowest
+        The best value in each row is bold on a green tint. Routes are ranked by the least Severe road, then the least High road, then the lowest
         average risk, then the shortest time.
       </p>
       <div className="mt-3 overflow-x-auto rounded-xl border border-ink-700">
-        <table className="w-full text-left text-[13px]">
+        <table className="w-full table-fixed text-left text-[13px]">
           <caption className="sr-only">The routes compared</caption>
           <thead className="bg-ink-850">
             <tr>
-              <th scope="col" className="py-2.5 pl-3.5 pr-2 text-xs font-medium text-ink-400">
+              <th scope="col" className="w-[28%] py-3 pl-3.5 pr-2 text-xs font-medium text-ink-300">
                 <span className="sr-only">Measure</span>
               </th>
               {ordered.map((r) => (
-                <th key={r.id} scope="col" className="px-1.5 py-2">
+                <th key={r.id} scope="col" className="px-1 py-2">
                   <button
                     type="button"
                     onClick={() => onSelect(r.id)}
@@ -62,6 +62,7 @@ export default function CompareTab({ routes, selectedId, units, onSelect }: Prop
                     }`}
                   >
                     <span className="route-badge !h-5 !w-5 !text-xs">{r.id}</span>
+                    <span className="sr-only">Route {r.id}</span>
                   </button>
                 </th>
               ))}
@@ -74,20 +75,16 @@ export default function CompareTab({ routes, selectedId, units, onSelect }: Prop
               const allSame = values.length > 0 && values.every((v) => v === values[0])
               return (
                 <tr key={row.label}>
-                  <th scope="row" className="py-2.5 pl-3.5 pr-1 text-xs font-medium text-ink-300">
+                  <th scope="row" className="py-3 pl-3.5 pr-2 text-[13px] font-medium text-ink-200">
                     {row.label}
                   </th>
                   {ordered.map((r, i) => {
                     const isBest = best !== null && !allSame && values[i] === best
                     return (
-                      <td key={r.id} className={`whitespace-nowrap px-1.5 py-2.5 ${isBest ? 'font-semibold text-ink-50' : 'text-ink-200'}`}>
+                      <td key={r.id} className={`whitespace-nowrap px-1.5 py-3 ${isBest ? 'bg-risk-low/10 font-semibold text-ink-50' : 'text-ink-200'}`}>
                         <span className="inline-flex items-center gap-1.5">
                           {row.cell(r)}
-                          {isBest && (
-                            <span aria-label="best" title="Best in this row" className="text-risk-low">
-                              ✓
-                            </span>
-                          )}
+                          {isBest && <span className="sr-only">(best in this row)</span>}
                         </span>
                       </td>
                     )

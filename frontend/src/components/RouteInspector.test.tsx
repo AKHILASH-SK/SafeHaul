@@ -108,14 +108,14 @@ describe('RouteInspector tabs', () => {
     setup(STORMY)
     await userEvent.click(screen.getByRole('tab', { name: 'Weather' }))
     expect(screen.getByText('Strongest wind')).toBeInTheDocument()
-    expect(screen.getAllByText('41 mph').length).toBeGreaterThan(0)
+    expect(screen.getByText('Strongest wind').parentElement).toHaveTextContent('41 mph')
     expect(screen.getByText('No snow expected along this route.')).toBeInTheDocument()
   })
 
   it('focuses a stop from a chart bar', async () => {
     const { onFocus } = setup(STORMY)
     await userEvent.click(screen.getByRole('tab', { name: 'Weather' }))
-    await userEvent.click(screen.getByRole('button', { name: /^Wind 41 mph at 100/ }))
+    await userEvent.click(screen.getByRole('button', { name: /^Wind 41 mph at mile 100/ }))
     expect(onFocus).toHaveBeenCalledWith(2)
   })
 
@@ -124,8 +124,8 @@ describe('RouteInspector tabs', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Compare' }))
     const row = screen.getByRole('row', { name: /Drive time/ })
     expect(within(row).getByText('2 h')).toBeInTheDocument()
-    expect(within(row).getAllByLabelText('best')).toHaveLength(1) // only route A's 2 h beats 2 h 30 min
-    await userEvent.click(screen.getByRole('button', { name: 'A' }))
+    expect(within(row).getAllByText('(best in this row)')).toHaveLength(1) // only route A's 2 h beats 2 h 30 min
+    await userEvent.click(screen.getByRole('button', { name: /Route A/ }))
     expect(onSelect).toHaveBeenCalledWith('A')
   })
 
