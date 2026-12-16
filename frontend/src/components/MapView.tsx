@@ -50,7 +50,7 @@ const TERRAIN_TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{
 const RADAR_REFRESH_MS = 5 * 60_000
 
 const EMPTY = { type: 'FeatureCollection', features: [] } as const
-const riskColorExpr = ['match', ['get', 'level'], ...RISK.flatMap((r) => [r.level, r.color]), '#888'] as never
+const riskColorExpr = ['match', ['get', 'level'], ...RISK.flatMap((r) => [r.level, r.hex]), '#888'] as never
 
 function lineFeature(route: RouteResult) {
   return { type: 'Feature' as const, properties: { id: route.id }, geometry: { type: 'LineString' as const, coordinates: route.geometry } }
@@ -73,7 +73,9 @@ function popupContent(cp: Checkpoint, routeLabel: string, units: UnitSystem): HT
     'sh-popup-row',
     `Wind ${formatSpeed(cp.weather.wind_mph, units)} · Rain ${formatRate(cp.weather.rain_in_hr, units)} · Snow ${formatRate(cp.weather.snow_in_hr, units)}`,
   )
-  reasonLines(cp, units).forEach((r) => add('sh-popup-reason', r))
+  reasonLines(cp, units).forEach((r) => {
+    add('sh-popup-reason', r).dataset.warn = String(cp.risk.level >= 2)
+  })
   return root
 }
 
@@ -133,6 +135,8 @@ export default function MapView({ routes, selectedId, onSelect, origin, destinat
       minZoom: 2,
       maxZoom: 20, // satellite imagery is sharp enough at the top levels to see individual buildings
       attributionControl: true,
+      // When the map sits in the page flow (small screens), a swipe should scroll the page, not get trapped by the map.
+      cooperativeGestures: window.matchMedia('(max-width: 1023px)').matches,
     })
     mapRef.current = map
     map.addControl(new mapboxgl.NavigationControl({ showCompass: true }), 'top-right')
@@ -381,6 +385,7 @@ export default function MapView({ routes, selectedId, onSelect, origin, destinat
     if (globe) {
       map.flyTo({ zoom: 1.6, pitch: 0, bearing: 0, duration: 1800 })
     } else {
+      map.resize() // the panel may have changed size while the globe was showing
       const b = boundsOf(latest.current.routes.map((r) => r.geometry))
       if (b) map.fitBounds(b, { padding: { top: 70, bottom: 130, left: 50, right: 50 }, duration: 1200, maxZoom: 9 })
       else map.flyTo({ center: [-96, 38.5], zoom: 3.3, duration: 1200 })

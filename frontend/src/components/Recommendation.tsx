@@ -35,8 +35,8 @@ export default function Recommendation({ result }: { result: AnalyzeResponse }) 
   else why = `It has the least dangerous road: ${formatDistance(s.severe_miles, units)} Severe and ${formatDistance(s.high_miles, units)} High.`
 
   return (
-    <div role="status" className="rounded-xl border border-risk-low/40 bg-risk-low/10 p-4">
-      <p className="flex items-center gap-2 font-display text-xl font-bold text-white">
+    <div role="status" className="rise rounded-xl border border-risk-low/40 bg-gradient-to-br from-risk-low/15 to-risk-low/5 p-4">
+      <p className="flex items-center gap-2 font-display text-xl font-bold text-ink-50">
         <RiskIcon level={0} size={18} />
         Take {best.label}
       </p>

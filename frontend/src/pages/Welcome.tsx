@@ -75,7 +75,7 @@ export default function Welcome() {
                   onChange={() => setRole(r.value)}
                   className="sr-only"
                 />
-                <span className="block font-display font-bold text-white">{r.label}</span>
+                <span className="block font-display font-bold text-ink-50">{r.label}</span>
                 <span className="mt-0.5 block text-sm text-ink-300">{r.hint}</span>
               </label>
             ))}
@@ -112,7 +112,7 @@ export default function Welcome() {
       <p className="mt-8 text-sm leading-relaxed text-ink-400">
         Signed in as {user?.email}. We store your name, role and company with your account to show them back to you, and we
         never sell or share them.{' '}
-        <button type="button" onClick={() => void signOut()} className="text-ink-200 underline underline-offset-4 hover:text-white">
+        <button type="button" onClick={() => void signOut()} className="text-ink-200 underline underline-offset-4 hover:text-ink-50">
           Sign out
         </button>
       </p>

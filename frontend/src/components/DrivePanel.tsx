@@ -30,15 +30,15 @@ export default function DrivePanel({ route, departure, fraction, onFraction, pla
   return (
     <section aria-label="Drive the route" className="rounded-2xl border border-ink-600 bg-ink-900/95 p-3.5 shadow-2xl shadow-black/50 backdrop-blur sm:p-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-display text-base font-bold text-white">Drive {route.label}</h2>
-        <button type="button" onClick={onClose} className="rounded-md px-2 py-1 text-sm text-ink-300 hover:text-white">
+        <h2 className="font-display text-base font-bold text-ink-50">Drive {route.label}</h2>
+        <button type="button" onClick={onClose} className="rounded-md px-2 py-1 text-sm text-ink-300 hover:text-ink-50">
           Close
         </button>
       </div>
 
       <div className="mt-3 flex items-end justify-between gap-3">
         <div>
-          <p className="font-display text-2xl font-extrabold leading-none text-white">{when}</p>
+          <p className="font-display text-2xl font-extrabold leading-none text-ink-50">{when}</p>
           <p className="mt-1 text-sm text-ink-300">
             {distanceUnit(units) === 'km' ? 'Km' : 'Mile'} {formatMarker(mile, units)} of {formatMarker(route.distance_mi, units)}
           </p>
@@ -96,7 +96,7 @@ export default function DrivePanel({ route, departure, fraction, onFraction, pla
               type="button"
               aria-pressed={speed === s}
               onClick={() => onSpeed(s)}
-              className={`rounded-md border px-2.5 py-1 font-semibold ${speed === s ? 'border-sign text-white' : 'border-ink-600 text-ink-300 hover:text-white'}`}
+              className={`rounded-md border px-2.5 py-1 font-semibold ${speed === s ? 'border-sign text-ink-50' : 'border-ink-600 text-ink-300 hover:text-ink-50'}`}
             >
               {s}×
             </button>

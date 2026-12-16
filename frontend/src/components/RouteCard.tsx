@@ -11,6 +11,8 @@ interface Props {
   route: RouteResult
   selected: boolean
   onSelect: () => void
+  /** Position in the list, for the staggered entrance. */
+  index?: number
 }
 
 /** The few miles that matter, in words: "42 mi Severe, 18 mi High". */
@@ -24,7 +26,7 @@ function troubleSummary(route: RouteResult, units: UnitSystem): { text: string; 
   return { text: parts.join(', '), level: s.worst.level }
 }
 
-export default function RouteCard({ route, selected, onSelect }: Props) {
+export default function RouteCard({ route, selected, onSelect, index = 0 }: Props) {
   const { units } = useUnits()
   const trouble = troubleSummary(route, units)
   const meta = riskMeta(trouble.level)
@@ -33,13 +35,14 @@ export default function RouteCard({ route, selected, onSelect }: Props) {
       type="button"
       onClick={onSelect}
       aria-pressed={selected}
-      className={`w-full rounded-xl border p-3.5 text-left transition-colors ${
+      style={{ '--i': index } as React.CSSProperties}
+      className={`rise lift w-full rounded-xl border p-3.5 text-left ${route.recommended ? 'halo' : ''} ${
         selected ? 'border-sign bg-ink-850' : 'border-ink-700 bg-ink-900 hover:border-ink-500'
       }`}
     >
       <div className="flex items-center gap-2.5">
         <span className={`route-badge ${selected ? '' : 'route-badge-muted'}`}>{route.id}</span>
-        <span className="min-w-0 flex-1 truncate font-display text-lg font-bold text-white">{route.label}</span>
+        <span className="min-w-0 flex-1 truncate font-display text-lg font-bold text-ink-50">{route.label}</span>
         {route.recommended && (
           <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-risk-low">
             <RiskIcon level={0} size={13} />
@@ -64,15 +67,15 @@ export default function RouteCard({ route, selected, onSelect }: Props) {
       <dl className="mt-2.5 grid grid-cols-[1fr_1fr_1.35fr] gap-3 border-t border-ink-700 pt-2.5">
         <div>
           <dt className="text-xs text-ink-400">Drive time</dt>
-          <dd className="mt-0.5 font-display text-base font-bold text-white">{formatDuration(route.duration_s)}</dd>
+          <dd className="mt-0.5 font-display text-base font-bold text-ink-50">{formatDuration(route.duration_s)}</dd>
         </div>
         <div>
           <dt className="text-xs text-ink-400">Distance</dt>
-          <dd className="mt-0.5 font-display text-base font-bold text-white">{formatDistance(route.distance_mi, units)}</dd>
+          <dd className="mt-0.5 font-display text-base font-bold text-ink-50">{formatDistance(route.distance_mi, units)}</dd>
         </div>
         <div>
           <dt className="text-xs text-ink-400">Arrive</dt>
-          <dd className="mt-0.5 whitespace-nowrap font-display text-base font-bold text-white">{formatDateTime(route.arrival)}</dd>
+          <dd className="mt-0.5 whitespace-nowrap font-display text-base font-bold text-ink-50">{formatDateTime(route.arrival)}</dd>
         </div>
       </dl>
     </button>

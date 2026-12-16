@@ -148,7 +148,7 @@ export default function PlaceInput({ label, value, onChange, placeholder, error 
               onMouseEnter={() => setActive(i)}
               className={`cursor-pointer px-3 py-2 text-sm ${i === active ? 'bg-ink-700' : ''}`}
             >
-              <span className="font-medium text-white">{s.name}</span>
+              <span className="font-medium text-ink-50">{s.name}</span>
               <span className="ml-1.5 text-ink-300">{s.detail}</span>
             </li>
           ))}

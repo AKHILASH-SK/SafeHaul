@@ -34,7 +34,7 @@ export default function SaveTrip({ request }: { request: TripRequest }) {
     return (
       <p role="status" className="text-sm text-ink-200">
         Saved.{' '}
-        <Link to="/trips" className="font-semibold text-white underline underline-offset-4">
+        <Link to="/trips" className="font-semibold text-ink-50 underline underline-offset-4">
           View my trips
         </Link>
       </p>

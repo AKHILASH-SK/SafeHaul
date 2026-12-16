@@ -3,6 +3,7 @@ import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-do
 import { AuthProvider } from './auth/AuthProvider'
 import { ProfileProvider } from './auth/ProfileProvider'
 import { UnitsProvider } from './units/UnitsProvider'
+import { ThemeProvider } from './theme/ThemeProvider'
 import RequireAccess from './components/RequireAccess'
 import Layout from './components/Layout'
 import Home from './pages/Home'
@@ -33,7 +34,7 @@ function ScrollToTop() {
 function NotFound() {
   return (
     <div className="mx-auto max-w-xl px-4 py-24 text-center">
-      <h1 className="text-4xl font-extrabold text-white">This road does not lead anywhere</h1>
+      <h1 className="text-4xl font-extrabold text-ink-50">This road does not lead anywhere</h1>
       <p className="mt-3 text-ink-300">The page you asked for does not exist. Start from the home page or plan a trip.</p>
       <div className="mt-8 flex justify-center gap-3">
         <Link to="/plan" className="btn-sign px-6 py-3">
@@ -53,6 +54,7 @@ export default function App() {
       <ScrollToTop />
       <AuthProvider>
       <ProfileProvider>
+      <ThemeProvider>
       <UnitsProvider>
       <Routes>
         <Route element={<Layout />}>
@@ -81,6 +83,7 @@ export default function App() {
         </Route>
       </Routes>
       </UnitsProvider>
+      </ThemeProvider>
       </ProfileProvider>
       </AuthProvider>
     </BrowserRouter>

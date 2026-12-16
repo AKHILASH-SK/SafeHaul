@@ -56,7 +56,7 @@ export default function VerifyEmail() {
       title="Verify your email to continue"
       intro={
         <>
-          We sent a link to <strong className="text-white wrap-anywhere">{user?.email}</strong>. Open it to confirm this is your
+          We sent a link to <strong className="text-ink-50 wrap-anywhere">{user?.email}</strong>. Open it to confirm this is your
           address, then come back here. It can take a minute, and it may land in spam.
         </>
       }
@@ -76,7 +76,7 @@ export default function VerifyEmail() {
       )}
       <p className="mt-10 text-sm text-ink-400">
         Wrong address?{' '}
-        <button type="button" onClick={() => void signOut()} className="text-ink-200 underline underline-offset-4 hover:text-white">
+        <button type="button" onClick={() => void signOut()} className="text-ink-200 underline underline-offset-4 hover:text-ink-50">
           Sign out and use another account
         </button>
       </p>

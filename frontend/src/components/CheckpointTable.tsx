@@ -16,14 +16,15 @@ export default function CheckpointTable({ route, units, onFocus }: Props) {
   return (
     <section aria-labelledby="cp-title">
       <div className="mb-2 flex items-baseline justify-between gap-3">
-        <h4 id="cp-title" className="font-display text-lg font-bold text-white">
+        <h4 id="cp-title" className="font-display text-lg font-bold text-ink-50">
           Every weather stop
         </h4>
         <span className="text-xs text-ink-400">
           {route.checkpoints.length} stops, times in {tz}
         </span>
       </div>
-      <div className="max-h-[32rem] overflow-auto rounded-xl border border-ink-700">
+      {/* Clipped, not scrolled: the sidebar is the only scroller, so the wheel never gets caught in a second one. */}
+      <div className="overflow-clip rounded-xl border border-ink-700">
         <table className="w-full text-left text-[13px]">
           <caption className="sr-only">Weather and risk at each checkpoint of {route.label}</caption>
           <thead className="sticky top-0 z-10 bg-ink-850 text-xs text-ink-300">
@@ -41,7 +42,7 @@ export default function CheckpointTable({ route, units, onFocus }: Props) {
               const color = riskMeta(cp.risk.level).color
               return (
                 <RowGroup key={cp.index}>
-                  <tr className={`hover:bg-ink-850 ${cp.risk.level === 0 ? 'border-b border-ink-700/70' : ''}`}>
+                  <tr onClick={() => onFocus(cp.index)} className={`cursor-pointer hover:bg-ink-850 ${cp.risk.level === 0 ? 'border-b border-ink-700/70' : ''}`}>
                     <td className="relative py-2 pl-4 pr-1.5">
                       <span aria-hidden="true" className="absolute inset-y-0 left-0 w-1" style={{ background: color }} />
                       <button
@@ -76,7 +77,7 @@ export default function CheckpointTable({ route, units, onFocus }: Props) {
         </table>
       </div>
       <p className="mt-2 text-xs text-ink-400">
-        Rain and snow are in {units === 'metric' ? 'millimetres' : 'inches'} per hour. Select a {distanceUnit(units) === 'km' ? 'kilometre' : 'mile'} to see it on the map.
+        Rain and snow are in {units === 'metric' ? 'millimetres' : 'inches'} per hour. Select a row to see that stop on the map.
       </p>
     </section>
   )

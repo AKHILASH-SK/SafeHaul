@@ -28,7 +28,7 @@ export default function UserMenu() {
 
   if (!user) {
     return (
-      <Link to="/signin" className="ml-1 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium text-ink-300 transition-colors hover:text-white">
+      <Link to="/signin" className="ml-1 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-medium text-ink-300 transition-colors hover:text-ink-50">
         Sign in
       </Link>
     )
@@ -45,14 +45,14 @@ export default function UserMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Account menu for ${name}`}
-        className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-ink-500 bg-ink-800 font-display text-sm font-bold text-white transition-colors hover:border-ink-300"
+        className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-full border border-ink-500 bg-ink-800 font-display text-sm font-bold text-ink-50 transition-colors hover:border-ink-300"
       >
         {user.photoURL ? <img src={user.photoURL} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : initial}
       </button>
       {open && (
         <div role="menu" className="absolute right-0 z-40 mt-2 w-64 rounded-xl border border-ink-600 bg-ink-850 p-1.5 shadow-2xl shadow-black/60">
           <div className="border-b border-ink-700 px-3 py-2.5">
-            <p className="truncate text-sm font-semibold text-white">{name}</p>
+            <p className="truncate text-sm font-semibold text-ink-50">{name}</p>
             {user.email && user.email !== name && <p className="truncate text-xs text-ink-400">{user.email}</p>}
           </div>
           <Link

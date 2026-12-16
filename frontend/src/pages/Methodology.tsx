@@ -10,7 +10,7 @@ const RANKING = [
 
 function H2({ children, id }: { children: React.ReactNode; id: string }) {
   return (
-    <h2 id={id} className="text-2xl font-bold text-white sm:text-3xl">
+    <h2 id={id} className="text-2xl font-bold text-ink-50 sm:text-3xl">
       {children}
     </h2>
   )
@@ -19,7 +19,7 @@ function H2({ children, id }: { children: React.ReactNode; id: string }) {
 export default function Methodology() {
   return (
     <div className="mx-auto max-w-4xl px-4 py-14 sm:px-6 sm:py-20">
-      <h1 className="text-4xl font-extrabold text-white sm:text-5xl">How risk is calculated</h1>
+      <h1 className="text-4xl font-extrabold text-ink-50 sm:text-5xl">How risk is calculated</h1>
       <p className="mt-4 text-lg leading-relaxed text-ink-300">
         Every number on the map comes from the rules on this page. Nothing is estimated by a model and nothing is
         hidden: the same rules are unit-tested in the backend.
@@ -27,7 +27,7 @@ export default function Methodology() {
 
       <section className="mt-12" aria-labelledby="pipeline">
         <H2 id="pipeline">From trip to recommendation</H2>
-        <ol className="mt-5 list-decimal space-y-3 pl-5 leading-relaxed text-ink-200 marker:font-bold marker:text-white">
+        <ol className="mt-5 list-decimal space-y-3 pl-5 leading-relaxed text-ink-200 marker:font-bold marker:text-ink-50">
           <li>We fetch up to three genuinely different routes between your two places.</li>
           <li>
             Along each route we place a checkpoint at the start, then every 10, 25 or 50 miles, and at the destination.
@@ -70,7 +70,7 @@ export default function Methodology() {
             <tbody className="divide-y divide-ink-700">
               {THRESHOLDS.map((row) => (
                 <tr key={row.condition}>
-                  <th scope="row" className="px-4 py-3 font-medium text-white">
+                  <th scope="row" className="px-4 py-3 font-medium text-ink-50">
                     {row.condition} <span className="font-normal text-ink-400">({row.unit})</span>
                   </th>
                   {row.cells.map((c) => (
@@ -118,7 +118,7 @@ export default function Methodology() {
             </thead>
             <tbody className="divide-y divide-ink-700">
               <tr>
-                <th scope="row" className="px-4 py-3 font-medium text-white">Wind</th>
+                <th scope="row" className="px-4 py-3 font-medium text-ink-50">Wind</th>
                 <td className="px-4 py-3 text-ink-200">38 mph</td>
                 <td className="px-4 py-3">
                   <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: RISK[2].color }}>
@@ -127,7 +127,7 @@ export default function Methodology() {
                 </td>
               </tr>
               <tr>
-                <th scope="row" className="px-4 py-3 font-medium text-white">Load rule</th>
+                <th scope="row" className="px-4 py-3 font-medium text-ink-50">Load rule</th>
                 <td className="px-4 py-3 text-ink-200">44,000 lb is over 40,000 lb</td>
                 <td className="px-4 py-3">
                   <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: RISK[3].color }}>
@@ -136,7 +136,7 @@ export default function Methodology() {
                 </td>
               </tr>
               <tr>
-                <th scope="row" className="px-4 py-3 font-medium text-white">Rain</th>
+                <th scope="row" className="px-4 py-3 font-medium text-ink-50">Rain</th>
                 <td className="px-4 py-3 text-ink-200">0.12 in/hr</td>
                 <td className="px-4 py-3">
                   <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: RISK[1].color }}>
@@ -145,7 +145,7 @@ export default function Methodology() {
                 </td>
               </tr>
               <tr>
-                <th scope="row" className="px-4 py-3 font-medium text-white">Snow</th>
+                <th scope="row" className="px-4 py-3 font-medium text-ink-50">Snow</th>
                 <td className="px-4 py-3 text-ink-200">0 in/hr</td>
                 <td className="px-4 py-3">
                   <span className="inline-flex items-center gap-1.5 font-semibold" style={{ color: RISK[0].color }}>
@@ -154,7 +154,7 @@ export default function Methodology() {
                 </td>
               </tr>
               <tr className="bg-ink-850">
-                <th scope="row" className="px-4 py-3 font-display text-base font-bold text-white">Checkpoint</th>
+                <th scope="row" className="px-4 py-3 font-display text-base font-bold text-ink-50">Checkpoint</th>
                 <td className="px-4 py-3 text-ink-200">The worst of the three</td>
                 <td className="px-4 py-3">
                   <span className="inline-flex items-center gap-1.5 font-bold" style={{ color: RISK[3].color }}>

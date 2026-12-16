@@ -1,11 +1,17 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { loadStyle, MAP_STYLES, saveStyle, styleById } from './mapStyles'
+import { loadStyle, MAP_STYLES, resolveStyle, saveStyle, styleById } from './mapStyles'
 
 beforeEach(() => localStorage.clear())
 
 describe('map styles', () => {
   it('offers dark, streets, satellite and terrain', () => {
-    expect(MAP_STYLES.map((s) => s.id)).toEqual(['dark', 'streets', 'satellite', 'terrain'])
+    expect(MAP_STYLES.map((s) => s.id)).toEqual(['dark', 'light', 'streets', 'satellite', 'terrain'])
+  })
+
+  it('keeps the plain map in step with the theme, and leaves other styles alone', () => {
+    expect(resolveStyle('dark', 'light')).toBe('light')
+    expect(resolveStyle('light', 'dark')).toBe('dark')
+    expect(resolveStyle('satellite', 'light')).toBe('satellite')
   })
 
   it('falls back to the default for an unknown id', () => {

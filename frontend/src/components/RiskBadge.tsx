@@ -13,7 +13,7 @@ export function RiskIcon({ level, size = 16 }: { level: number; size?: number })
   const meta = riskMeta(level)
   return (
     <svg width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" className="shrink-0">
-      <path d={PATHS[meta.shape]} fill={meta.color} />
+      <path d={PATHS[meta.shape]} style={{ fill: meta.color }} />
     </svg>
   )
 }

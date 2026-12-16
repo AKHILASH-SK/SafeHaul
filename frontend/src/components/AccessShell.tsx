@@ -4,7 +4,7 @@ import type { ReactNode } from 'react'
 export default function AccessShell({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {
   return (
     <div className="mx-auto flex min-h-[calc(100dvh-3.5rem)] max-w-lg flex-col justify-center px-4 py-12 sm:px-0">
-      <h1 className="text-3xl font-extrabold text-white sm:text-4xl">{title}</h1>
+      <h1 className="text-3xl font-extrabold text-ink-50 sm:text-4xl">{title}</h1>
       <div className="mt-3 leading-relaxed text-ink-300">{intro}</div>
       <div className="mt-8">{children}</div>
     </div>

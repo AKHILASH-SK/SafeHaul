@@ -21,7 +21,7 @@ function PeakCard({ title, value, peak, units, none, onFocus }: { title: string;
         <p className="mt-1.5 text-sm text-ink-300">{none}</p>
       ) : (
         <>
-          <p className="mt-1 font-display text-2xl font-extrabold leading-none text-white" style={{ color: peak.level >= 2 ? riskMeta(peak.level).color : undefined }}>
+          <p className="mt-1 font-display text-2xl font-extrabold leading-none text-ink-50" style={{ color: peak.level >= 2 ? riskMeta(peak.level).color : undefined }}>
             {value}
           </p>
           <div className="mt-2">
@@ -30,7 +30,7 @@ function PeakCard({ title, value, peak, units, none, onFocus }: { title: string;
           <p className="mt-2 text-xs leading-snug text-ink-400">
             {markerWord(units)} {formatMarker(peak.mile, units)}, around {formatDateTime(peak.eta)}
           </p>
-          <button type="button" onClick={() => onFocus(peak.index)} className="mt-1.5 text-sm font-semibold text-brand-400 hover:text-white">
+          <button type="button" onClick={() => onFocus(peak.index)} className="mt-1.5 text-sm font-semibold text-brand-400 hover:text-ink-50">
             Show on map
           </button>
         </>
@@ -47,7 +47,7 @@ export default function WeatherTab({ route, units, onFocus }: Props) {
   return (
     <div className="space-y-5">
       <div>
-        <h4 className="font-display text-lg font-bold text-white">Weather you will meet</h4>
+        <h4 className="font-display text-lg font-bold text-ink-50">Weather you will meet</h4>
         <p className="mt-0.5 text-sm leading-relaxed text-ink-300">
           Forecast for the hour you reach each stop, not for right now. Wind averages {formatSpeed(p.avgWindMph, units)} along the whole route, and{' '}
           {p.wetStops === 0 ? 'no stop expects rain or snow.' : `${p.wetStops} of ${p.stops} stops expect rain or snow.`}

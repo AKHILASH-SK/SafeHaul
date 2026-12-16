@@ -17,7 +17,7 @@ function Banner({ tone, children }: { tone: 'info' | 'warn' | 'error'; children:
 
 function RetryButton({ onClick, children = 'Try again' }: { onClick: () => void; children?: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className="mt-2 rounded-md border border-current px-3 py-1 text-sm font-semibold transition-colors hover:bg-white/10">
+    <button type="button" onClick={onClick} className="mt-2 rounded-md border border-current px-3 py-1 text-sm font-semibold transition-colors hover:bg-ink-50/10">
       {children}
     </button>
   )

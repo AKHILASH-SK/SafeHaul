@@ -4,7 +4,8 @@ import MapControls from './MapControls'
 import HeatmapPanel, { type HeatState } from './HeatmapPanel'
 import MapView, { type FocusRequest } from './MapView'
 import { etaAt, forecastFrame, type Speed } from '../lib/drive'
-import { loadStyle, saveStyle, type StyleId } from '../lib/mapStyles'
+import { loadStyle, resolveStyle, saveStyle, type StyleId } from '../lib/mapStyles'
+import { useTheme } from '../theme/useTheme'
 import type { Place, RouteResult } from '../lib/types'
 import { levelHeight } from '../lib/profile'
 import { RISK } from '../lib/risk'
@@ -35,7 +36,9 @@ export default function MapArea({ routes, selectedId, onSelect, origin, destinat
   const [visible, setVisible] = useState(true)
 
   const root = useRef<HTMLDivElement>(null)
-  const [styleId, setStyleId] = useState<StyleId>(loadStyle)
+  const { theme } = useTheme()
+  const [picked, setPicked] = useState<StyleId>(loadStyle)
+  const styleId = resolveStyle(picked, theme)
   const [terrain, setTerrain] = useState(false)
   const [radar, setRadar] = useState(false)
   const [globe, setGlobe] = useState(false)
@@ -146,7 +149,7 @@ export default function MapArea({ routes, selectedId, onSelect, origin, destinat
       <MapControls
         styleId={styleId}
         onStyle={(id) => {
-          setStyleId(id)
+          setPicked(id)
           saveStyle(id)
         }}
         terrain={terrain}
@@ -164,7 +167,7 @@ export default function MapArea({ routes, selectedId, onSelect, origin, destinat
       {idle && (
         <div className="pointer-events-none absolute inset-x-3 bottom-8 z-10 flex justify-center">
           <div className="pointer-events-auto w-full max-w-md rounded-2xl border border-ink-600 bg-ink-900/95 p-5 shadow-2xl shadow-black/50 backdrop-blur">
-            <h2 className="font-display text-xl font-bold text-white">Your routes will appear here</h2>
+            <h2 className="font-display text-xl font-bold text-ink-50">Your routes will appear here</h2>
             <p className="mt-1.5 text-sm leading-relaxed text-ink-300">
               Enter a trip or start from an example. You will see three routes coloured by weather risk, and a 48-hour
               forecast you can scrub through on the map.
@@ -185,7 +188,7 @@ export default function MapArea({ routes, selectedId, onSelect, origin, destinat
       )}
       {busy && (
         <div className="pointer-events-none absolute inset-x-0 bottom-8 z-10 flex justify-center" role="status">
-          <div className="flex items-center gap-3 rounded-full border border-ink-600 bg-ink-900/95 px-5 py-3 text-sm font-medium text-white shadow-2xl shadow-black/50 backdrop-blur">
+          <div className="flex items-center gap-3 rounded-full border border-ink-600 bg-ink-900/95 px-5 py-3 text-sm font-medium text-ink-50 shadow-2xl shadow-black/50 backdrop-blur">
             <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-brand-400 border-t-transparent" aria-hidden="true" />
             Finding routes and reading the forecast
           </div>

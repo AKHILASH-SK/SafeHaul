@@ -26,6 +26,7 @@ type Analysis =
 function SkeletonCards({ slow }: { slow: boolean }) {
   return (
     <div role="status" aria-live="polite" className="space-y-3">
+      <div className="lane-loader" aria-hidden="true" />
       <p className="text-sm text-ink-300">
         {slow
           ? 'Still working. The first request after a quiet period can take a little longer.'
@@ -79,7 +80,7 @@ const Sidebar = memo(function Sidebar({ analysis, selectedId, onSelect, onSubmit
   return (
     <div className="space-y-5 p-4 sm:p-6">
       <div>
-        <h1 className="text-2xl font-extrabold text-white">Plan a trip</h1>
+        <h1 className="text-2xl font-extrabold text-ink-50">Plan a trip</h1>
         {!result && (
           <p className="mt-1.5 leading-relaxed text-ink-300">
             Compare three routes against the forecast for the hour you will be on each stretch.
@@ -92,7 +93,7 @@ const Sidebar = memo(function Sidebar({ analysis, selectedId, onSelect, onSubmit
       {summary && !showForm && (
         <div className="flex items-start justify-between gap-3 rounded-xl border border-ink-700 bg-ink-900 p-4">
           <div className="min-w-0">
-            <p className="font-display text-lg font-bold leading-snug text-white wrap-anywhere">
+            <p className="font-display text-lg font-bold leading-snug text-ink-50 wrap-anywhere">
               {shortPlace(summary.from)} to {shortPlace(summary.to)}
             </p>
             <p className="mt-1 text-sm text-ink-300">
@@ -125,8 +126,8 @@ const Sidebar = memo(function Sidebar({ analysis, selectedId, onSelect, onSubmit
           <div className="space-y-3" role="group" aria-label="Route options">
             {[...result.routes]
               .sort((a, b) => a.rank - b.rank)
-              .map((r) => (
-                <RouteCard key={r.id} route={r} selected={r.id === selectedId} onSelect={() => onSelect(r.id)} />
+              .map((r, i) => (
+                <RouteCard key={r.id} route={r} index={i + 1} selected={r.id === selectedId} onSelect={() => onSelect(r.id)} />
               ))}
           </div>
           {selected && (

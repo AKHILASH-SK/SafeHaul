@@ -8,19 +8,21 @@ export type RiskLevel = 0 | 1 | 2 | 3 | 4
 export interface RiskMeta {
   level: RiskLevel
   label: string
-  /** CSS colour (matches the @theme tokens in index.css). */
+  /** CSS colour for the page. A variable, so it is darker in the light theme. */
   color: string
+  /** The bright colour as plain hex, for the map and any canvas that cannot read CSS variables. */
+  hex: string
   /** Shape drawn next to the colour so the scale works without colour vision. */
   shape: 'circle' | 'diamond' | 'triangle' | 'square' | 'octagon'
   blurb: string
 }
 
 export const RISK: readonly RiskMeta[] = [
-  { level: 0, label: 'Low', color: '#2ecc9a', shape: 'circle', blurb: 'Normal driving conditions.' },
-  { level: 1, label: 'Moderate', color: '#f4d03f', shape: 'diamond', blurb: 'Stay alert; conditions are noticeable.' },
-  { level: 2, label: 'High', color: '#f59e42', shape: 'triangle', blurb: 'Difficult for heavy or high-sided trucks.' },
-  { level: 3, label: 'Severe', color: '#ef4f5e', shape: 'square', blurb: 'Dangerous. Avoid if there is any alternative.' },
-  { level: 4, label: 'No Travel', color: '#b061ff', shape: 'octagon', blurb: 'Do not drive this stretch.' },
+  { level: 0, label: 'Low', color: 'var(--color-risk-low)', hex: '#2ecc9a', shape: 'circle', blurb: 'Normal driving conditions.' },
+  { level: 1, label: 'Moderate', color: 'var(--color-risk-moderate)', hex: '#f4d03f', shape: 'diamond', blurb: 'Stay alert; conditions are noticeable.' },
+  { level: 2, label: 'High', color: 'var(--color-risk-high)', hex: '#f59e42', shape: 'triangle', blurb: 'Difficult for heavy or high-sided trucks.' },
+  { level: 3, label: 'Severe', color: 'var(--color-risk-severe)', hex: '#ef4f5e', shape: 'square', blurb: 'Dangerous. Avoid if there is any alternative.' },
+  { level: 4, label: 'No Travel', color: 'var(--color-risk-notravel)', hex: '#b061ff', shape: 'octagon', blurb: 'Do not drive this stretch.' },
 ] as const
 
 export function riskMeta(level: number): RiskMeta {

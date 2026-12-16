@@ -1,6 +1,6 @@
 import type { StyleSpecification } from 'mapbox-gl'
 
-export type StyleId = 'dark' | 'streets' | 'satellite' | 'terrain'
+export type StyleId = 'dark' | 'light' | 'streets' | 'satellite' | 'terrain'
 
 export interface MapStyle {
   id: StyleId
@@ -36,12 +36,20 @@ const SATELLITE: StyleSpecification = {
 
 export const MAP_STYLES: readonly MapStyle[] = [
   { id: 'dark', label: 'Dark', style: 'mapbox://styles/mapbox/dark-v11', swatch: 'linear-gradient(135deg,#23262b,#0f1114)', light: false },
+  { id: 'light', label: 'Light', style: 'mapbox://styles/mapbox/light-v11', swatch: 'linear-gradient(135deg,#f4f5f6,#d9dde2)', light: true },
   { id: 'streets', label: 'Streets', style: 'mapbox://styles/mapbox/streets-v12', swatch: 'linear-gradient(135deg,#f1ede2,#cfd9c4)', light: true },
   { id: 'satellite', label: 'Satellite', style: SATELLITE, swatch: 'linear-gradient(135deg,#46603f,#1d2a22 60%,#6b6a55)', light: false },
   { id: 'terrain', label: 'Terrain', style: 'mapbox://styles/mapbox/outdoors-v12', swatch: 'linear-gradient(135deg,#d6dfc2,#a9bf93 55%,#c9b98d)', light: true },
 ]
 
 export const DEFAULT_STYLE: StyleId = 'dark'
+
+/** Dark and Light are one choice, "the plain map", which follows the app theme. */
+export const isBaseStyle = (id: StyleId) => id === 'dark' || id === 'light'
+
+export function resolveStyle(id: StyleId, theme: 'light' | 'dark'): StyleId {
+  return isBaseStyle(id) ? theme : id
+}
 
 const KEY = 'safehaul.map-style'
 

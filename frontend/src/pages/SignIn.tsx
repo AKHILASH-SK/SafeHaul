@@ -43,7 +43,7 @@ export default function SignIn() {
   if (status === 'unavailable') {
     return (
       <Shell>
-        <h1 className="text-3xl font-extrabold text-white">Sign-in is not set up here</h1>
+        <h1 className="text-3xl font-extrabold text-ink-50">Sign-in is not set up here</h1>
         <p className="mt-3 leading-relaxed text-ink-300">
           This copy of SafeHaul was started without its sign-in settings, so the planner is open to everyone here.
         </p>
@@ -107,9 +107,9 @@ export default function SignIn() {
   if (notice === 'reset-sent') {
     return (
       <Shell>
-        <h1 className="text-3xl font-extrabold text-white">Check your inbox</h1>
+        <h1 className="text-3xl font-extrabold text-ink-50">Check your inbox</h1>
         <p className="mt-3 leading-relaxed text-ink-300">
-          If an account exists for <strong className="text-white wrap-anywhere">{email.trim()}</strong>, a link to choose a new
+          If an account exists for <strong className="text-ink-50 wrap-anywhere">{email.trim()}</strong>, a link to choose a new
           password is on its way. It can take a minute, and it may land in spam.
         </p>
         <button type="button" onClick={() => switchMode('signin')} className="btn-sign mt-8 px-6 py-3">
@@ -124,7 +124,7 @@ export default function SignIn() {
 
   return (
     <Shell gated={params.has('next')}>
-      <h1 className="text-3xl font-extrabold text-white">{t.h}</h1>
+      <h1 className="text-3xl font-extrabold text-ink-50">{t.h}</h1>
       <p className="mt-2 leading-relaxed text-ink-300">{t.sub}</p>
 
       {mode !== 'reset' && (
@@ -133,7 +133,7 @@ export default function SignIn() {
             type="button"
             onClick={google}
             disabled={busy}
-            className="mt-7 flex w-full items-center justify-center gap-3 rounded-[0.625rem] border border-ink-500 bg-white px-4 py-3 font-semibold text-[#1f1f1f] transition-colors hover:bg-ink-100 disabled:cursor-wait disabled:opacity-70"
+            className="mt-7 flex w-full items-center justify-center gap-3 rounded-[0.625rem] border border-ink-500 bg-white px-4 py-3 font-semibold text-[#1f1f1f] transition-colors hover:bg-[#f1f1f1] disabled:cursor-wait disabled:opacity-70"
           >
             <GoogleMark />
             Continue with Google
@@ -184,7 +184,7 @@ export default function SignIn() {
             <div className="mb-1.5 flex items-baseline justify-between">
               <label htmlFor="password" className="text-sm font-medium text-ink-200">Password</label>
               {mode === 'signin' && (
-                <button type="button" onClick={() => switchMode('reset')} className="text-sm text-brand-400 underline underline-offset-4 hover:text-white">
+                <button type="button" onClick={() => switchMode('reset')} className="text-sm text-brand-400 underline underline-offset-4 hover:text-ink-50">
                   Forgot password?
                 </button>
               )}
@@ -204,7 +204,7 @@ export default function SignIn() {
                 type="button"
                 onClick={() => setShowPassword((s) => !s)}
                 aria-pressed={showPassword}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-sm font-medium text-ink-300 hover:text-white"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-2 py-1 text-sm font-medium text-ink-300 hover:text-ink-50"
               >
                 {showPassword ? 'Hide' : 'Show'}
               </button>
@@ -233,7 +233,7 @@ export default function SignIn() {
         {mode === 'signin' && (
           <>
             New to SafeHaul?{' '}
-            <button type="button" onClick={() => switchMode('signup')} className="font-semibold text-white underline underline-offset-4">
+            <button type="button" onClick={() => switchMode('signup')} className="font-semibold text-ink-50 underline underline-offset-4">
               Create an account
             </button>
           </>
@@ -241,13 +241,13 @@ export default function SignIn() {
         {mode === 'signup' && (
           <>
             Already have an account?{' '}
-            <button type="button" onClick={() => switchMode('signin')} className="font-semibold text-white underline underline-offset-4">
+            <button type="button" onClick={() => switchMode('signin')} className="font-semibold text-ink-50 underline underline-offset-4">
               Sign in
             </button>
           </>
         )}
         {mode === 'reset' && (
-          <button type="button" onClick={() => switchMode('signin')} className="font-semibold text-white underline underline-offset-4">
+          <button type="button" onClick={() => switchMode('signin')} className="font-semibold text-ink-50 underline underline-offset-4">
             Back to sign in
           </button>
         )}
@@ -278,7 +278,7 @@ function Shell({ children, gated = false }: { children: React.ReactNode; gated?:
   return (
     <div className="mx-auto grid min-h-[calc(100dvh-3.5rem)] max-w-6xl items-center gap-12 px-4 py-12 sm:px-6 lg:grid-cols-[1fr_28rem] lg:gap-20">
       <aside className="hidden lg:block" aria-hidden="true">
-        <h2 className="max-w-md text-4xl font-extrabold leading-tight text-white">Know what the road will be like before you roll.</h2>
+        <h2 className="max-w-md text-4xl font-extrabold leading-tight text-ink-50">Know what the road will be like before you roll.</h2>
         <div className="mt-10 flex h-24 max-w-md items-end gap-0.5 border-b border-ink-500">
           {SAMPLE_STRIP.map((b, i) => (
             <span key={i} className={`${b.c} rounded-t-[3px]`} style={{ flexGrow: b.w, height: `${b.h}%` }} />
@@ -288,7 +288,7 @@ function Shell({ children, gated = false }: { children: React.ReactNode; gated?:
         <ul className="mt-10 max-w-md space-y-6">
           {PERKS.map(([h, p]) => (
             <li key={h}>
-              <p className="font-display text-lg font-bold text-white">{h}</p>
+              <p className="font-display text-lg font-bold text-ink-50">{h}</p>
               <p className="mt-1 leading-relaxed text-ink-300">{p}</p>
             </li>
           ))}
@@ -304,7 +304,7 @@ function Shell({ children, gated = false }: { children: React.ReactNode; gated?:
         {children}
         <p className="mt-10 text-sm text-ink-400">
           Curious how it works?{' '}
-          <Link to="/methodology" className="text-ink-200 underline underline-offset-4 hover:text-white">
+          <Link to="/methodology" className="text-ink-200 underline underline-offset-4 hover:text-ink-50">
             See how risk is scored
           </Link>
         </p>

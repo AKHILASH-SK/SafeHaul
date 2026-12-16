@@ -55,7 +55,7 @@ export default function Trips() {
     <div className="mx-auto max-w-3xl px-4 py-14 sm:px-6 sm:py-20">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-4xl font-extrabold text-white sm:text-5xl">My trips</h1>
+          <h1 className="text-4xl font-extrabold text-ink-50 sm:text-5xl">My trips</h1>
           <p className="mt-3 max-w-xl leading-relaxed text-ink-300">
             Trips you saved from the planner. Check one again to see the latest forecast for the next departure.
           </p>
@@ -82,7 +82,7 @@ export default function Trips() {
             <button type="button" onClick={() => {
                 setLoad({ kind: 'loading' })
                 setAttempt((n) => n + 1)
-              }} className="mt-2 rounded-md border border-current px-3 py-1 font-semibold hover:bg-white/10">
+              }} className="mt-2 rounded-md border border-current px-3 py-1 font-semibold hover:bg-ink-50/10">
               Try again
             </button>
           </div>
@@ -90,7 +90,7 @@ export default function Trips() {
 
         {status === 'signed-in' && load.kind === 'ready' && load.trips.length === 0 && (
           <div className="rounded-2xl border border-dashed border-ink-600 p-8 text-center">
-            <h2 className="font-display text-2xl font-bold text-white">No saved trips yet</h2>
+            <h2 className="font-display text-2xl font-bold text-ink-50">No saved trips yet</h2>
             <p className="mx-auto mt-2 max-w-md leading-relaxed text-ink-300">
               Check a trip in the planner, then choose Save trip. It will show up here.
             </p>
@@ -107,7 +107,7 @@ export default function Trips() {
                 <li key={t.id} className="rounded-xl border border-ink-700 bg-ink-900 p-4 sm:p-5">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="min-w-0">
-                      <h2 className="font-display text-xl font-bold text-white wrap-anywhere">{t.title}</h2>
+                      <h2 className="font-display text-xl font-bold text-ink-50 wrap-anywhere">{t.title}</h2>
                       <p className="mt-1 text-sm text-ink-300">
                         {formatPounds(t.load_lb)}, weather checked {spacingLabel(t.interval_mi, units)}
                         {t.createdAt && <span className="text-ink-400">, saved {savedOn(t.createdAt)}</span>}

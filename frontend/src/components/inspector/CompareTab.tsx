@@ -38,7 +38,7 @@ export default function CompareTab({ routes, selectedId, units, onSelect }: Prop
 
   return (
     <div>
-      <h4 className="font-display text-lg font-bold text-white">Compare the routes</h4>
+      <h4 className="font-display text-lg font-bold text-ink-50">Compare the routes</h4>
       <p className="mt-0.5 text-sm leading-relaxed text-ink-300">
         The best value in each row is marked. Routes are ranked by the least Severe road, then the least High road, then the lowest
         average risk, then the shortest time.
@@ -58,7 +58,7 @@ export default function CompareTab({ routes, selectedId, units, onSelect }: Prop
                     onClick={() => onSelect(r.id)}
                     aria-pressed={r.id === selectedId}
                     className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-display font-bold ${
-                      r.id === selectedId ? 'border-sign text-white' : 'border-ink-600 text-ink-300 hover:text-white'
+                      r.id === selectedId ? 'border-sign text-ink-50' : 'border-ink-600 text-ink-300 hover:text-ink-50'
                     }`}
                   >
                     <span className="route-badge !h-5 !w-5 !text-xs">{r.id}</span>
@@ -80,7 +80,7 @@ export default function CompareTab({ routes, selectedId, units, onSelect }: Prop
                   {ordered.map((r, i) => {
                     const isBest = best !== null && !allSame && values[i] === best
                     return (
-                      <td key={r.id} className={`whitespace-nowrap px-1.5 py-2.5 ${isBest ? 'font-semibold text-white' : 'text-ink-200'}`}>
+                      <td key={r.id} className={`whitespace-nowrap px-1.5 py-2.5 ${isBest ? 'font-semibold text-ink-50' : 'text-ink-200'}`}>
                         <span className="inline-flex items-center gap-1.5">
                           {row.cell(r)}
                           {isBest && (

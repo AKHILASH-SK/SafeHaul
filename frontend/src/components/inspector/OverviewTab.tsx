@@ -28,7 +28,7 @@ function Stat({ label, children }: { label: string; children: React.ReactNode })
   return (
     <div className="rounded-xl border border-ink-700 bg-ink-900 p-3">
       <dt className="text-xs text-ink-400">{label}</dt>
-      <dd className="mt-1 font-display text-lg font-bold leading-tight text-white">{children}</dd>
+      <dd className="mt-1 font-display text-lg font-bold leading-tight text-ink-50">{children}</dd>
     </div>
   )
 }
@@ -41,11 +41,11 @@ function StretchCard({ s, units, onFocus }: { s: Stretch; units: UnitSystem; onF
     <li className="rounded-xl border border-ink-700 bg-ink-900 p-3.5" style={{ borderLeft: `4px solid ${meta.color}` }}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <RiskBadge level={s.level} />
-        <button type="button" onClick={() => onFocus(s.focusIndex)} className="rounded-md px-2 py-1 text-sm font-semibold text-brand-400 hover:text-white">
+        <button type="button" onClick={() => onFocus(s.focusIndex)} className="rounded-md px-2 py-1 text-sm font-semibold text-brand-400 hover:text-ink-50">
           Show on map
         </button>
       </div>
-      <p className="mt-2 font-display text-base font-bold text-white">
+      <p className="mt-2 font-display text-base font-bold text-ink-50">
         {markerWord(units)} {roundMarker(s.startMile, units)} to {roundMarker(s.endMile, units)}
         <span className="font-normal text-ink-300"> ({formatDistance(s.miles, units)})</span>
       </p>
@@ -72,7 +72,7 @@ export default function OverviewTab({ route, departure, units, onFocus }: Props)
   return (
     <div className="space-y-5">
       <div>
-        <p className="flex items-center gap-2 font-display text-2xl font-extrabold leading-tight" style={{ color: head.level >= 2 ? meta.color : '#fff' }}>
+        <p className="flex items-center gap-2 font-display text-2xl font-extrabold leading-tight" style={{ color: head.level >= 2 ? meta.color : 'var(--color-ink-50)' }}>
           <RiskIcon level={head.level} size={20} />
           {head.text}
         </p>
@@ -100,7 +100,7 @@ export default function OverviewTab({ route, departure, units, onFocus }: Props)
       </dl>
 
       <section aria-labelledby="breakdown-title">
-        <h4 id="breakdown-title" className="font-display text-lg font-bold text-white">
+        <h4 id="breakdown-title" className="font-display text-lg font-bold text-ink-50">
           Risk along the route
         </h4>
         <p className="mt-0.5 text-sm text-ink-300">How much of the road is at each level, at the time you will be there.</p>
@@ -119,11 +119,11 @@ export default function OverviewTab({ route, departure, units, onFocus }: Props)
                   <RiskIcon level={b.level} size={16} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-white">{m.label}</span>
+                  <span className="block text-sm font-semibold text-ink-50">{m.label}</span>
                   <span className="block text-xs leading-snug text-ink-400">{m.blurb}</span>
                 </span>
                 <span className="shrink-0 text-right">
-                  <span className="block text-sm font-semibold text-white">{formatDistance(b.miles, units)}</span>
+                  <span className="block text-sm font-semibold text-ink-50">{formatDistance(b.miles, units)}</span>
                   <span className="block text-xs text-ink-400">
                     {Math.round(b.share * 100)}%{b.miles > 0 ? `, ${formatDuration(b.seconds)}` : ''}
                   </span>
@@ -135,7 +135,7 @@ export default function OverviewTab({ route, departure, units, onFocus }: Props)
       </section>
 
       <section aria-labelledby="trouble-title">
-        <h4 id="trouble-title" className="font-display text-lg font-bold text-white">
+        <h4 id="trouble-title" className="font-display text-lg font-bold text-ink-50">
           Trouble spots
         </h4>
         {trouble.length === 0 ? (

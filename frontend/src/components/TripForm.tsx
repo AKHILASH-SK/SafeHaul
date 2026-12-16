@@ -135,7 +135,7 @@ export default function TripForm({ busy, onSubmit, initialPreset = null }: Props
           type="button"
           onClick={swap}
           aria-label="Swap origin and destination"
-          className="absolute right-2.5 top-[3.45rem] z-10 flex h-8 w-8 items-center justify-center rounded-full border border-ink-600 bg-ink-800 text-ink-200 transition-colors hover:border-ink-300 hover:text-white"
+          className="absolute right-2.5 top-[3.45rem] z-10 flex h-8 w-8 items-center justify-center rounded-full border border-ink-600 bg-ink-800 text-ink-200 transition-colors hover:border-ink-300 hover:text-ink-50"
         >
           <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
             <path d="M5 2v12M5 14l-2.5-2.5M5 14l2.5-2.5M11 14V2M11 2 8.5 4.5M11 2l2.5 2.5" />

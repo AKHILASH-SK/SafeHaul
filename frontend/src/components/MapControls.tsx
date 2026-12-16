@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { MAP_STYLES, type StyleId } from '../lib/mapStyles'
+import { isBaseStyle, MAP_STYLES, type StyleId } from '../lib/mapStyles'
 
 interface Props {
   styleId: StyleId
@@ -19,13 +19,13 @@ interface Props {
 }
 
 const btn =
-  'flex h-10 items-center gap-2 rounded-xl border border-ink-600 bg-ink-900/95 px-3.5 text-sm font-semibold text-white shadow-lg shadow-black/40 backdrop-blur transition-colors hover:border-ink-400 aria-pressed:border-sign aria-expanded:border-sign'
+  'flex h-10 items-center gap-2 rounded-xl border border-ink-600 bg-ink-900/95 px-3.5 text-sm font-semibold text-ink-50 shadow-lg shadow-black/40 backdrop-blur transition-colors hover:border-ink-400 aria-pressed:border-sign aria-expanded:border-sign'
 
 function Toggle({ label, hint, checked, onChange }: { label: string; hint: string; checked: boolean; onChange: (on: boolean) => void }) {
   return (
     <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg px-2 py-2 hover:bg-ink-800">
       <span>
-        <span className="block text-sm font-medium text-white">{label}</span>
+        <span className="block text-sm font-medium text-ink-50">{label}</span>
         <span className="block text-xs text-ink-400">{hint}</span>
       </span>
       <input type="checkbox" role="switch" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
@@ -68,7 +68,7 @@ export default function MapControls(p: Props) {
           <div role="dialog" aria-label="Map layers" className="absolute left-0 mt-2 w-72 rounded-2xl border border-ink-600 bg-ink-850 p-3 shadow-2xl shadow-black/60">
             <p className="px-2 pb-2 text-sm font-semibold text-ink-200" id="map-style-label">Map style</p>
             <div role="radiogroup" aria-labelledby="map-style-label" className="grid grid-cols-4 gap-2 px-1">
-              {MAP_STYLES.map((s) => {
+              {MAP_STYLES.filter((s) => !isBaseStyle(s.id) || s.id === p.styleId).map((s) => {
                 const on = s.id === p.styleId
                 return (
                   <button
@@ -77,13 +77,13 @@ export default function MapControls(p: Props) {
                     role="radio"
                     aria-checked={on}
                     onClick={() => p.onStyle(s.id)}
-                    className="group flex flex-col items-center gap-1.5 rounded-lg p-1 text-xs font-medium text-ink-200 hover:text-white"
+                    className="group flex flex-col items-center gap-1.5 rounded-lg p-1 text-xs font-medium text-ink-200 hover:text-ink-50"
                   >
                     <span
                       className={`block h-12 w-full rounded-lg border-2 transition-colors ${on ? 'border-sign' : 'border-ink-600 group-hover:border-ink-400'}`}
                       style={{ background: s.swatch }}
                     />
-                    <span className={on ? 'text-white' : ''}>{s.label}</span>
+                    <span className={on ? 'text-ink-50' : ''}>{s.label}</span>
                   </button>
                 )
               })}

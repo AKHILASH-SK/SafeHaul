@@ -25,14 +25,14 @@ export function buildRouteGradient(checkpoints: Pick<Checkpoint, 'segment_miles'
 
   let cumulative = 0
   checkpoints.forEach((cp, i) => {
-    const color = riskMeta(cp.risk.level).color
+    const color = riskMeta(cp.risk.level).hex
     if (i === 0) push(0, color)
     else push(cumulative / distanceMi - EPS, color)
     cumulative += cp.segment_miles
-    if (i < checkpoints.length - 1) push(cumulative / distanceMi, riskMeta(checkpoints[i + 1].risk.level).color)
+    if (i < checkpoints.length - 1) push(cumulative / distanceMi, riskMeta(checkpoints[i + 1].risk.level).hex)
   })
 
-  const lastColor = checkpoints.length ? riskMeta(checkpoints[checkpoints.length - 1].risk.level).color : riskMeta(0).color
+  const lastColor = checkpoints.length ? riskMeta(checkpoints[checkpoints.length - 1].risk.level).hex : riskMeta(0).hex
   if (stops.length < 4) {
     return ['interpolate', ['linear'], ['line-progress'], 0, lastColor, 1, lastColor]
   }

@@ -19,7 +19,7 @@ export default function UnitsToggle() {
           aria-checked={units === o.value}
           title={o.title}
           onClick={() => setUnits(o.value)}
-          className={`rounded-md px-3 py-1 font-semibold transition-colors ${units === o.value ? 'bg-sign text-ink-950' : 'text-ink-300 hover:text-white'}`}
+          className={`rounded-md px-3 py-1 font-semibold transition-colors ${units === o.value ? 'bg-sign text-ink-950' : 'text-ink-300 hover:text-ink-50'}`}
         >
           {o.label}
         </button>

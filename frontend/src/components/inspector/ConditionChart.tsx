@@ -31,7 +31,7 @@ export default function ConditionChart({ title, checkpoints, value, levelLabel, 
   if (max <= 0) {
     return (
       <div className="rounded-xl border border-ink-700 bg-ink-900 p-3.5">
-        <p className="font-display text-base font-bold text-white">{title}</p>
+        <p className="font-display text-base font-bold text-ink-50">{title}</p>
         <p className="mt-1 text-sm text-ink-300">{none}</p>
       </div>
     )
@@ -45,7 +45,7 @@ export default function ConditionChart({ title, checkpoints, value, levelLabel, 
   return (
     <figure className="rounded-xl border border-ink-700 bg-ink-900 p-3.5">
       <figcaption className="flex items-baseline justify-between gap-3">
-        <span className="font-display text-base font-bold text-white">{title}</span>
+        <span className="font-display text-base font-bold text-ink-50">{title}</span>
         <span className="text-xs text-ink-400">Peak {show(max)}</span>
       </figcaption>
 

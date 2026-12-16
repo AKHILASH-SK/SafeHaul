@@ -46,7 +46,7 @@ export default function RouteInspector({ routes, route, departure, onSelect, onF
       <header className="flex items-center justify-between gap-3 border-b border-ink-700 px-4 pt-4 pb-3">
         <div className="flex min-w-0 items-center gap-2.5">
           <span className="route-badge">{route.id}</span>
-          <h3 className="truncate font-display text-xl font-bold text-white">{route.label}</h3>
+          <h3 className="truncate font-display text-xl font-bold text-ink-50">{route.label}</h3>
           {route.recommended && (
             <span className="hidden shrink-0 items-center gap-1.5 text-sm font-semibold text-risk-low min-[460px]:flex">
               <RiskIcon level={0} size={13} />
@@ -69,7 +69,7 @@ export default function RouteInspector({ routes, route, departure, onSelect, onF
             tabIndex={tab === t.id ? 0 : -1}
             onClick={() => setTab(t.id)}
             className={`-mb-px whitespace-nowrap border-b-2 px-3 py-2.5 text-sm font-semibold transition-colors ${
-              tab === t.id ? 'border-sign text-white' : 'border-transparent text-ink-300 hover:text-white'
+              tab === t.id ? 'border-sign text-ink-50' : 'border-transparent text-ink-300 hover:text-ink-50'
             }`}
           >
             {t.label}

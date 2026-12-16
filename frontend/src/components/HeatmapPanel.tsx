@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { formatDateTime } from '../lib/format'
 import { worstAtFrame } from '../lib/mapGeo'
 import { RISK } from '../lib/risk'
@@ -39,18 +39,47 @@ export default function HeatmapPanel({ state, frame, onFrame, playing, onPlaying
     return () => clearTimeout(id)
   }, [playing, frame, frames, last, onFrame, onPlaying])
 
+  // On a phone the map is short, so the panel starts folded to a single line.
+  const [open, setOpen] = useState(() => typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 1024px)').matches)
+
+  // The worst level near the route in every forecast hour, drawn as a strip over the slider.
+  const byHour = useMemo(
+    () => (state.kind === 'ready' ? Array.from({ length: state.data.frames }, (_, f) => worstAtFrame(state.data.points, f)) : []),
+    [state],
+  )
+
   const when = state.kind === 'ready' ? new Date(new Date(departure ?? state.data.start).getTime() + frame * 3_600_000).toISOString() : null
   const worst = state.kind === 'ready' ? worstAtFrame(state.data.points, frame) : 0
 
   return (
     <div className="rounded-2xl border border-ink-600 bg-ink-900/95 p-3.5 shadow-2xl sm:p-4 shadow-black/50 backdrop-blur">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-display text-base font-bold text-white">Forecast heatmap</h2>
-        <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-200">
-          <input type="checkbox" checked={visible} onChange={(e) => onVisible(e.target.checked)} className="h-4 w-4" />
-          Show on map
-        </label>
+        <h2 className="font-display text-base font-bold text-ink-50">Forecast heatmap</h2>
+        <div className="flex items-center gap-1.5">
+          <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-200">
+            <input type="checkbox" checked={visible} onChange={(e) => onVisible(e.target.checked)} className="h-4 w-4" />
+            Show on map
+          </label>
+          <button
+            type="button"
+            onClick={() => setOpen((o) => !o)}
+            aria-expanded={open}
+            aria-label={open ? 'Collapse the heatmap controls' : 'Expand the heatmap controls'}
+            className="flex h-7 w-7 items-center justify-center rounded-md text-ink-300 transition-colors hover:bg-ink-800 hover:text-ink-50"
+          >
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={`transition-transform ${open ? '' : 'rotate-180'}`} aria-hidden="true">
+              <path d="m3 5 4 4 4-4" />
+            </svg>
+          </button>
+        </div>
       </div>
+
+      {!open && state.kind === 'ready' && (
+        <p className="mt-1.5 text-sm text-ink-300">
+          {when ? formatDateTime(when) : ''}, worst nearby <span className="font-bold" style={{ color: RISK[worst].color }}>{RISK[worst].label}</span>
+        </p>
+      )}
+      <div hidden={!open}>
 
       {state.kind === 'loading' && (
         <div role="status" className="mt-3">
@@ -61,7 +90,7 @@ export default function HeatmapPanel({ state, frame, onFrame, playing, onPlaying
       {state.kind === 'error' && (
         <div role="alert" className="mt-3 text-sm text-risk-severe">
           <p>{state.message}</p>
-          <button type="button" onClick={onRetry} className="mt-2 rounded-md border border-current px-3 py-1 font-semibold hover:bg-white/10">
+          <button type="button" onClick={onRetry} className="mt-2 rounded-md border border-current px-3 py-1 font-semibold hover:bg-ink-50/10">
             Try again
           </button>
         </div>
@@ -71,7 +100,7 @@ export default function HeatmapPanel({ state, frame, onFrame, playing, onPlaying
         <>
           <div className="mt-3 flex items-end justify-between gap-3">
             <div>
-              <p className="font-display text-2xl font-extrabold leading-none text-white">{when ? formatDateTime(when) : ''}</p>
+              <p className="font-display text-2xl font-extrabold leading-none text-ink-50">{when ? formatDateTime(when) : ''}</p>
               <p className="mt-1 text-sm text-ink-300">{frame === 0 ? 'At departure' : `${frame} h after departure`}</p>
             </div>
             <p className="flex items-center gap-1.5 text-sm text-ink-300">
@@ -100,6 +129,15 @@ export default function HeatmapPanel({ state, frame, onFrame, playing, onPlaying
               )}
             </button>
             <div className="min-w-0 flex-1">
+              <div className="mb-1 flex h-5 items-end gap-px" aria-hidden="true">
+                {byHour.map((level, h) => (
+                  <span
+                    key={h}
+                    className="flex-1 rounded-[1px] transition-opacity"
+                    style={{ height: `${25 + (level / 4) * 75}%`, background: RISK[level].color, opacity: h === frame ? 1 : 0.5 }}
+                  />
+                ))}
+              </div>
               <input
                 type="range"
                 min={0}
@@ -134,6 +172,7 @@ export default function HeatmapPanel({ state, frame, onFrame, playing, onPlaying
         ))}
       </ul>
       )}
+      </div>
     </div>
   )
 }
