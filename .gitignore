@@ -28,3 +28,6 @@ fs-assessment-spotter.pdf
 
 # Browser test artifacts
 .playwright-mcp/
+
+# Vercel CLI link
+.vercel/
