@@ -1,0 +1,29 @@
+# Render Blueprint: New > Blueprint > pick this repo. Secrets marked sync: false are asked for in the dashboard.
+services:
+  - type: web
+    name: safehaul-api
+    runtime: python
+    plan: free
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # A trip check can take 10-40 s (routing plus forecasts), so give workers longer than gunicorn's 30 s default.
+    startCommand: gunicorn config.wsgi --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120
+    healthCheckPath: /api/health/
+    envVars:
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_DEBUG
+        value: "0"
+      - key: REQUIRE_SIGN_IN
+        value: "true"
+      - key: FIREBASE_PROJECT_ID
+        value: safehaul-57d0d
+      - key: MONGODB_DB
+        value: safehaul
+      - key: MONGODB_URI
+        sync: false
+      - key: MAPBOX_TOKEN
+        sync: false
+      # The exact frontend URL, e.g. https://safehaul.vercel.app (no trailing slash). Set it after Vercel gives you one.
+      - key: CORS_ALLOWED_ORIGINS
+        sync: false

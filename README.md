@@ -214,7 +214,8 @@ The backend is a standard Django app (WSGI) and the frontend a static Vite build
 **Backend on Render** (Web Service, root directory `backend`)
 
 - Build command: `pip install -r requirements.txt`
-- Start command: `gunicorn config.wsgi`
+- Start command: `gunicorn config.wsgi --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120` (a trip check can take 10–40 s, longer than gunicorn's 30 s default)
+- Or use the included [`render.yaml`](render.yaml): *New → Blueprint*, pick the repo, and fill in the three secrets it asks for
 - Environment: `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS` (the frontend's exact URL), `MAPBOX_TOKEN`, `FIREBASE_PROJECT_ID`, `MONGODB_URI`, `MONGODB_DB`, `REQUIRE_SIGN_IN=true`. Do **not** set `WEATHER_SOURCE`.
 - Render's free tier sleeps when idle, so the first request after a quiet period can take 30–60 seconds; the app shows a "still working" message while it wakes.
 
