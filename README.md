@@ -7,7 +7,8 @@ Built as a full-stack take-home for Spotter AI: **React + TypeScript** frontend,
 | | |
 |---|---|
 | Repository | https://github.com/AKHILASH-SK/SafeHaul |
-| Live app | `<add the Vercel URL after deploying>` |
+| Live app | https://safehaul-blue.vercel.app (sign in with Google; the API runs on Render's free tier, so the first request after a quiet spell can take up to a minute) |
+| Live API | https://safehaul-api-m6lz.onrender.com/api/health/ |
 | Walkthrough video | `<add the Loom URL>` |
 
 ![The planner in the dark theme: three routes, the recommendation, the risk-coloured route on the map and the 48-hour heatmap slider](docs/screenshots/planner-dark.png)
