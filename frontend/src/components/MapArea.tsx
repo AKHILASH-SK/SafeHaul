@@ -34,6 +34,8 @@ export default function MapArea({ routes, selectedId, onSelect, origin, destinat
   const [frame, setFrame] = useState(0)
   const [playing, setPlaying] = useState(false)
   const [visible, setVisible] = useState(true)
+  // The empty-map guide can be dismissed so it never covers the map.
+  const [guideClosed, setGuideClosed] = useState(false)
 
   const root = useRef<HTMLDivElement>(null)
   const { theme } = useTheme()
@@ -164,10 +166,20 @@ export default function MapArea({ routes, selectedId, onSelect, origin, destinat
         driving={driveOn}
         onDrive={toggleDrive}
       />
-      {idle && (
-        <div className="pointer-events-none absolute inset-x-3 bottom-8 z-10 flex justify-center">
-          <div className="pointer-events-auto w-full max-w-md rounded-2xl border border-ink-600 bg-ink-900/95 p-5 shadow-2xl shadow-black/50 backdrop-blur">
-            <h2 className="font-display text-xl font-bold text-ink-50">Your routes will appear here</h2>
+      {idle && !guideClosed && (
+        <div className="pointer-events-none absolute inset-x-3 bottom-8 z-10 flex justify-center lg:justify-start">
+          <div className="pointer-events-auto relative w-full max-w-sm rounded-2xl border border-ink-600 bg-ink-900/95 p-5 shadow-2xl shadow-black/50 backdrop-blur">
+            <button
+              type="button"
+              onClick={() => setGuideClosed(true)}
+              aria-label="Close this tip"
+              className="absolute right-2.5 top-2.5 flex h-8 w-8 items-center justify-center rounded-full text-ink-300 transition-colors hover:bg-ink-700 hover:text-ink-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400"
+            >
+              <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="M2 2l10 10M12 2L2 12" />
+              </svg>
+            </button>
+            <h2 className="pr-8 font-display text-xl font-bold text-ink-50">Your routes will appear here</h2>
             <p className="mt-1.5 text-sm leading-relaxed text-ink-300">
               Enter a trip or start from an example. You will see three routes coloured by weather risk, and a 48-hour
               forecast you can scrub through on the map.
